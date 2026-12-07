@@ -1,5 +1,29 @@
-import {createIcons, LogIn, LogOut, Moon, PenLine, Plus, Sun, UserRound, Users, Wallet, X} from 'lucide';
-import {calculateAmount, number, personName, sortPeople, validAmount} from './ledger.js';
+import {
+    ArrowDownLeft,
+    ArrowUpRight,
+    Check,
+    createIcons,
+    LogIn,
+    LogOut,
+    Moon,
+    PenLine,
+    Plus,
+    Sun,
+    UserRound,
+    Users,
+    Wallet,
+    X
+} from 'lucide';
+import {
+    calculateAmount,
+    isSharedByOther,
+    number,
+    personName,
+    relativeAmount,
+    sortPeople,
+    sumAmounts,
+    validAmount
+} from './ledger.js';
 import {setupPwa} from './pwa.js';
 import {setupSharing} from './sharing.js';
 import {setupTheme} from './theme.js';
@@ -14,6 +38,9 @@ const config = {
 const configured = Object.values(config).every((value) => value?.trim());
 const byId = (id) => document.getElementById(id);
 const addForm = byId('add-form');
+const personSelect = byId('person');
+const personForm = byId('person-form');
+const personDialog = byId('person-dialog');
 const targetEmail = byId('target-email');
 const editForm = byId('edit-form');
 const editDialog = byId('edit');
@@ -29,7 +56,24 @@ const nicknameInput = byId('nickname');
 const signOutButton = byId('sign-out-button');
 const googleButton = byId('google-button');
 const personList = byId('person-list');
-const icons = () => createIcons({icons: {LogIn, LogOut, Moon, PenLine, Plus, Sun, UserRound, Users, Wallet, X}});
+const icons = () =>
+    createIcons({
+        icons: {
+            ArrowDownLeft,
+            ArrowUpRight,
+            Check,
+            LogIn,
+            LogOut,
+            Moon,
+            PenLine,
+            Plus,
+            Sun,
+            UserRound,
+            Users,
+            Wallet,
+            X
+        }
+    });
 
 let firebase;
 let account;
@@ -43,11 +87,12 @@ let notice = '';
 let snapshotFromCache = false;
 let sharedUnavailable = false;
 let editing;
+let selectedPersonId = '';
 let toastTimer;
 
 const connected = () => navigator.onLine && !snapshotFromCache && phase === 'ready';
-const isIncoming = (entry) => entry.kind === 'shared' && entry.ownerUid !== account?.uid;
-const labelFor = (entry) => (isIncoming(entry) ? entry.ownerName : entry.person);
+const amountForViewer = (entry) => relativeAmount(entry, account?.uid);
+const labelFor = (entry) => (isSharedByOther(entry, account?.uid) ? entry.ownerName : entry.person);
 const sharing = setupSharing({
     account: () => account,
     service: () => firebase,
@@ -89,7 +134,7 @@ function rowFor(entry, index) {
     const shared = entry.kind === 'shared';
     typeLabel.classList.toggle('shared-label', shared);
     typeLabel.textContent = shared ? (entry.members.length > 1 ? '共享' : '待接受邀請') : '虛擬人物';
-    row.querySelector('strong').textContent = number.format(entry.amount);
+    row.querySelector('strong').textContent = number.format(amountForViewer(entry));
     if (account) {
         const button = document.createElement('button');
         button.className = 'icon-button edit-button';
@@ -131,47 +176,54 @@ function renderAuth() {
     status.hidden = !message;
 }
 
+function renderPersonOptions() {
+    const entries = phase === 'ready' ? people : [];
+    const options = entries.map((entry) => {
+        const name = labelFor(entry);
+        const otherEmail = isSharedByOther(entry, account?.uid) ? entry.ownerEmail : entry.targetEmail;
+        return new Option(otherEmail ? name + '（' + otherEmail + '）' : name, entry.id);
+    });
+    options.sort((a, b) => a.text.localeCompare(b.text, 'zh-TW'));
+    personSelect.replaceChildren(new Option('請先選擇人物', ''), ...options);
+    personSelect.value = options.some((option) => option.value === selectedPersonId) ? selectedPersonId : '';
+}
+
 function render() {
     authView.hidden = Boolean(account);
     appView.hidden = !account;
     renderAuth();
-    const sorted = sortPeople(people.filter((entry) => !isIncoming(entry)));
-    const incoming = sortPeople(people.filter(isIncoming));
-    const total = sorted.reduce((sum, entry) => sum + entry.amount, 0);
+    const sorted = sortPeople(people);
+    const outgoing = sorted.filter((entry) => amountForViewer(entry) > 0);
+    const incoming = sorted.filter((entry) => amountForViewer(entry) < 0);
+    const settled = sorted.filter((entry) => entry.amount === 0);
     const waiting = !account || phase !== 'ready';
-    byId('total').textContent = waiting ? '—' : number.format(total);
-    byId('people-count').textContent = waiting
-        ? '欠款對象'
-        : sorted.filter((entry) => entry.amount > 0).length + ' 位欠款對象';
-    byId('list-count').textContent = waiting ? '' : '共 ' + sorted.length + ' 位';
-    byId('list-header').hidden = !sorted.length || waiting;
-    byId('empty').hidden = Boolean(sorted.length) || waiting;
+    byId('total').textContent = waiting ? '—' : number.format(sumAmounts(outgoing.map(amountForViewer)));
+    byId('incoming-total').textContent = waiting ? '—' : number.format(0 - sumAmounts(incoming.map(amountForViewer)));
+    byId('people-count').textContent = waiting ? '欠款對象' : outgoing.length + ' 位欠款對象';
+    byId('list-count').textContent = waiting ? '' : '共 ' + outgoing.length + ' 位';
+    byId('list-header').hidden = !outgoing.length || waiting;
+    byId('empty').hidden = Boolean(outgoing.length) || waiting;
     const message = statusMessage();
     byId('data-notice').textContent = message;
     byId('data-notice').hidden = !message;
     personList.classList.toggle('editable', Boolean(account));
     byId('list-header').classList.toggle('editable', Boolean(account));
-    personList.replaceChildren(...(waiting ? [] : sorted.map(rowFor)));
+    personList.replaceChildren(...(waiting ? [] : outgoing.map(rowFor)));
     byId('incoming-card').hidden = waiting || !incoming.length;
     byId('incoming-list').replaceChildren(...(waiting ? [] : incoming.map(rowFor)));
-    const owned = waiting ? [] : sorted;
-    byId('people').replaceChildren(...owned.map((entry) => new Option(entry.person)));
-    byId('shared-emails').replaceChildren(
-        ...owned.filter((entry) => entry.kind === 'shared').map((entry) => new Option(entry.targetEmail))
-    );
+    byId('zero-card').hidden = waiting || !settled.length;
+    byId('zero-list').replaceChildren(...(waiting ? [] : settled.map(rowFor)));
+    renderPersonOptions();
     icons();
 }
 
 function openEditor(entry) {
     editing = entry;
     byId('edit-person').textContent = labelFor(entry);
-    editForm.elements.amount.value = entry.amount;
-    renderAmountPreview(editForm, 0);
+    editForm.elements.amount.value = amountForViewer(entry);
+    renderAmountPreview(editForm);
     const shared = entry.kind === 'shared';
-    byId('edit-hint').textContent = shared
-        ? '金額設為 0 代表結清，兩邊仍可查看並更新。'
-        : '金額設為 0 時，這位對象會從帳本移除。';
-    byId('edit-sharing').hidden = isIncoming(entry) || sharedUnavailable;
+    byId('edit-sharing').hidden = isSharedByOther(entry, account.uid) || sharedUnavailable;
     byId('edit-sharing').textContent = shared ? '共享設定' : '綁定 Google 帳號';
     setError(editForm);
     editDialog.showModal();
@@ -191,15 +243,19 @@ function accountChanged(user) {
         nicknameForm.reset();
         setError(nicknameForm);
         editDialog.close();
+        personDialog.close();
+        personForm.reset();
+        syncEntryKind();
+        setError(personForm);
         sharing.reset();
         editing = undefined;
+        selectedPersonId = '';
         editForm.reset();
-        renderAmountPreview(editForm, 0);
+        renderAmountPreview(editForm);
         setError(editForm);
         byId('edit-person').textContent = '';
         addForm.reset();
         renderAmountPreview(addForm);
-        syncEntryKind();
         setError(addForm);
         window.clearTimeout(toastTimer);
         byId('toast').textContent = '';
@@ -255,45 +311,96 @@ function loginMessage(error) {
 }
 
 function writeMessage(error) {
-    if (error.message === 'amount-limit') return '這位對象累計的金額超過 NT$ 99,999,999。';
+    if (error.message === 'amount-limit') return '這位對象累計金額的絕對值超過 NT$ 99,999,999。';
     if (error.message === 'amount-changed') return '金額已在別處更新，請關閉視窗後依最新金額再調整。';
     if (error.message === 'invite-self') return '請輸入對方的 Google 信箱。';
+    if (error.message === 'person-exists') return '這位人物已存在，請直接從新增記錄的清單選擇。';
+    if (error.message === 'same-recipient') return '請輸入不同的 Google 信箱。';
+    if (error.message === 'recipient-changed') return '共享帳號已更新，請重新開啟共享設定。';
     if (error.message === 'share-missing') return '這筆共享欠款或邀請已失效。';
     if (error.code === 'permission-denied') return '目前無法存取這筆共享欠款或邀請。';
     return '儲存失敗，請確認連線後再試。';
 }
 
 function syncEntryKind() {
-    const shared = addForm.elements.kind.value === 'shared';
+    const shared = personForm.elements.kind.value === 'shared';
     byId('google-fields').hidden = !shared;
     targetEmail.required = shared;
     targetEmail.disabled = !shared;
 }
 
-function renderAmountPreview(form, minimum = 1) {
+function renderAmountPreview(form) {
     const output = form.elements.result;
     const amount = calculateAmount(form.elements.amount.value);
-    output.value = validAmount(amount, minimum) ? '＝ NT$ ' + number.format(amount) : '';
+    output.value = validAmount(amount, {allowZero: form === editForm}) ? '＝ NT$ ' + number.format(amount) : '';
     output.hidden = !output.value;
 }
 
 addForm.elements.amount.addEventListener('input', () => renderAmountPreview(addForm));
-editForm.elements.amount.addEventListener('input', () => renderAmountPreview(editForm, 0));
-addForm.addEventListener('change', syncEntryKind);
+editForm.elements.amount.addEventListener('input', () => renderAmountPreview(editForm));
+personForm.addEventListener('change', syncEntryKind);
+personSelect.addEventListener('change', () => {
+    selectedPersonId = personSelect.value;
+});
 syncEntryKind();
+
+byId('new-person-button').addEventListener('click', () => {
+    personForm.reset();
+    syncEntryKind();
+    setError(personForm);
+    personDialog.showModal();
+    byId('person-name').focus();
+});
+
+personForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const user = account;
+    const button = event.submitter;
+    if (!user || button.disabled) return;
+    setError(personForm);
+    const person = personName(personForm.elements.person.value);
+    if (!person) {
+        setError(personForm, '請輸入人物名稱。');
+        return;
+    }
+    if (!connected()) {
+        setError(personForm, '帳本完成載入並恢復連線後即可新增人物。');
+        return;
+    }
+    const wantsSharing = personForm.elements.kind.value === 'shared';
+    if (wantsSharing && sharedUnavailable) {
+        setError(personForm, '共享功能目前無法使用。');
+        return;
+    }
+    button.disabled = true;
+    try {
+        const shared = wantsSharing ? await firebase.invitePerson(user, {person, email: targetEmail.value}) : null;
+        const id = shared?.id ?? (await firebase.createPerson(user.uid, person));
+        if (account?.uid !== user.uid) return;
+        selectedPersonId = id;
+        renderPersonOptions();
+        personDialog.close();
+        toast('已新增 ' + person + '。');
+        if (shared) sharing.show(shared);
+    } catch (error) {
+        if (account?.uid === user.uid && personDialog.open) setError(personForm, writeMessage(error));
+    } finally {
+        button.disabled = false;
+    }
+});
 
 addForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!account) return;
     setError(addForm);
-    const person = personName(byId('person').value);
+    const entry = people.find(({id}) => id === personSelect.value);
     const amount = calculateAmount(addForm.elements.amount.value);
-    if (!person) {
-        setError(addForm, '請輸入欠款對象的名稱。');
+    if (!entry) {
+        setError(addForm, '請先選擇人物。');
         return;
     }
-    if (!validAmount(amount)) {
-        setError(addForm, '請輸入有效金額或算式，結果須為 1 到 99,999,999 的整數。');
+    if (!validAmount(amount, {allowZero: false})) {
+        setError(addForm, '請輸入非 0 的金額或算式，最多兩位小數，絕對值不得超過 NT$ 99,999,999。');
         return;
     }
     if (!navigator.onLine || snapshotFromCache) {
@@ -301,12 +408,7 @@ addForm.addEventListener('submit', async (event) => {
         return;
     }
     if (phase !== 'ready') {
-        setError(addForm, '帳本載入後即可加入欠款。');
-        return;
-    }
-    const wantsSharing = addForm.elements.kind.value === 'shared';
-    if (wantsSharing && sharedUnavailable) {
-        setError(addForm, '共享功能目前無法使用。');
+        setError(addForm, '帳本載入後即可新增記錄。');
         return;
     }
     const button = event.submitter;
@@ -314,16 +416,12 @@ addForm.addEventListener('submit', async (event) => {
     button.disabled = true;
     const uid = account.uid;
     try {
-        const shared = wantsSharing
-            ? await firebase.shareAmount(account, {person, amount, email: targetEmail.value})
-            : await firebase.addAmount(uid, person, amount);
+        await firebase.adjustAmount(uid, entry, amount);
         if (account?.uid !== uid) return;
-        addForm.reset();
+        addForm.elements.amount.value = '';
         renderAmountPreview(addForm);
-        syncEntryKind();
-        byId('person').focus();
-        toast('已加入 ' + person + ' 的欠款。');
-        if (wantsSharing && shared.members.length === 1) sharing.show(shared);
+        addForm.elements.amount.focus();
+        toast('已新增 ' + labelFor(entry) + ' 的記錄。');
     } catch (error) {
         if (account?.uid === uid) setError(addForm, writeMessage(error));
     } finally {
@@ -332,7 +430,7 @@ addForm.addEventListener('submit', async (event) => {
 });
 
 byId('edit-sharing').addEventListener('click', () => {
-    if (!account || !editing || isIncoming(editing)) return;
+    if (!account || !editing || isSharedByOther(editing, account.uid)) return;
     editDialog.close();
     sharing.show(editing);
 });
@@ -342,8 +440,8 @@ editForm.addEventListener('submit', async (event) => {
     if (!account || !editing) return;
     setError(editForm);
     const amount = calculateAmount(editForm.elements.amount.value);
-    if (!validAmount(amount, 0)) {
-        setError(editForm, '請輸入有效金額或算式，結果須為 0 到 99,999,999 的整數。');
+    if (!validAmount(amount)) {
+        setError(editForm, '請輸入有效金額或算式，最多兩位小數，絕對值不得超過 NT$ 99,999,999。');
         return;
     }
     if (!navigator.onLine || snapshotFromCache) {

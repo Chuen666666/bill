@@ -2,6 +2,9 @@ const byId = (id) => document.getElementById(id);
 const manage = byId('sharing');
 const bind = byId('bind-form');
 const shareStatus = byId('sharing-status');
+const changeForm = byId('change-recipient-form');
+const newRecipientEmail = byId('new-recipient-email');
+const changeButton = byId('change-recipient-button');
 const receive = byId('receive-invite');
 const accept = byId('accept-invite');
 const copy = byId('copy-invite');
@@ -23,6 +26,7 @@ export function setupSharing({account, service, canManage, askToSignIn, setError
         selected = entry;
         setError(bind);
         setError(shareStatus);
+        changeForm.hidden = true;
         bind.hidden = entry.kind === 'shared';
         shareStatus.hidden = !bind.hidden;
 
@@ -56,11 +60,49 @@ export function setupSharing({account, service, canManage, askToSignIn, setError
         if (button.disabled) return;
         button.disabled = true;
         try {
-            const entry = await service().shareAmount(user, {entry: original, email: byId('bind-email').value});
+            const entry = await service().invitePerson(user, {entry: original, email: byId('bind-email').value});
             if (account()?.uid === user.uid && manage.open && selected === original) show(entry);
         } catch (error) {
             if (account()?.uid === user.uid && manage.open && selected === original)
                 setError(bind, writeMessage(error));
+        } finally {
+            button.disabled = false;
+        }
+    });
+
+    changeButton.addEventListener('click', () => {
+        changeForm.reset();
+        setError(changeForm);
+        shareStatus.hidden = true;
+        changeForm.hidden = false;
+        byId('sharing-title').textContent = '更換 Google 帳號';
+        newRecipientEmail.focus();
+    });
+
+    byId('cancel-recipient-change').addEventListener('click', () => {
+        if (!selected) return;
+        show(selected);
+        changeButton.focus();
+    });
+
+    changeForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        setError(changeForm);
+        const user = account();
+        const original = selected;
+        if (!user || !original || !canManage()) return setError(changeForm, onlineMessage);
+        const button = event.submitter;
+        if (button.disabled) return;
+        button.disabled = true;
+        try {
+            const entry = await service().changeRecipient(user.uid, original, newRecipientEmail.value);
+            if (account()?.uid === user.uid && manage.open && selected === original) {
+                show(entry);
+                toast('已更換 Google 帳號。請將邀請連結傳給新帳號。');
+            }
+        } catch (error) {
+            if (account()?.uid === user.uid && manage.open && selected === original && !changeForm.hidden)
+                setError(changeForm, writeMessage(error));
         } finally {
             button.disabled = false;
         }
@@ -120,7 +162,7 @@ export function setupSharing({account, service, canManage, askToSignIn, setError
             if (invite.ownerUid === user.uid) {
                 description.textContent = '這是你建立的邀請。請將連結傳給 ' + invite.targetEmail + '。';
             } else if (invite.acceptedBy === user.uid) {
-                description.textContent = '你已加入這筆共享欠款，可以在「對方欠我」查看。';
+                description.textContent = '你已加入這筆共享欠款，可以在「總覽」查看。';
             } else {
                 description.textContent =
                     invite.ownerName +
@@ -150,7 +192,7 @@ export function setupSharing({account, service, canManage, askToSignIn, setError
             if (account()?.uid === uid && getInviteId() === id) {
                 window.history.replaceState(null, '', window.location.pathname + window.location.search);
                 receive.close();
-                toast('已接受邀請。共享欠款會出現在「對方欠我」。');
+                toast('已接受邀請。共享欠款會出現在「總覽」。');
             }
         } catch (error) {
             if (account()?.uid === uid && receive.open) setError(receive, writeMessage(error));
@@ -166,10 +208,11 @@ export function setupSharing({account, service, canManage, askToSignIn, setError
         manage.close();
         receive.close();
         bind.reset();
+        changeForm.reset();
         inviteUrl.value = '';
         accept.hidden = true;
         for (const id of ['bind-description', 'sharing-description', 'receive-description']) byId(id).textContent = '';
-        for (const element of [bind, shareStatus, receive]) setError(element);
+        for (const element of [bind, shareStatus, changeForm, receive]) setError(element);
     }
 
     window.addEventListener('hashchange', syncInvite);

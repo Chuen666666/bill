@@ -74,7 +74,7 @@ body {
   padding-inline: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
 }
 
-button, input {
+button, input, select {
   font: inherit;
 }
 
@@ -87,7 +87,7 @@ button:disabled {
   opacity: .6;
 }
 
-a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible {
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
@@ -117,24 +117,10 @@ svg {
   gap: 16px;
 }
 
-.brand-mark, .section-icon {
+.section-icon {
   display: grid;
   place-items: center;
   flex: none;
-}
-
-.brand-mark {
-  width: 39px;
-  height: 39px;
-  border-radius: 12px;
-  background: #6b48ce;
-  color: white;
-  box-shadow: 0 5px 12px #6844cb35;
-}
-
-.brand-mark svg {
-  width: 21px;
-  height: 21px;
 }
 
 .account-menu {
@@ -295,17 +281,6 @@ svg {
   text-align: center;
 }
 
-.auth-mark {
-  width: 58px;
-  height: 58px;
-  border-radius: 17px;
-}
-
-.auth-mark svg {
-  width: 28px;
-  height: 28px;
-}
-
 #auth-title {
   font-size: 1.8rem;
 }
@@ -343,6 +318,14 @@ h1 {
 .entry-view {
   max-width: 37.5rem;
   margin-inline: auto;
+}
+
+.entry-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .notice {
@@ -416,11 +399,19 @@ h1 {
   color: #e8d9ff;
 }
 
+.balance-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 16px;
+}
+
 .people-count {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
-  margin-top: auto;
   padding: 7px 10px;
   border-radius: 8px;
   color: #f4ebff;
@@ -530,6 +521,24 @@ h1 {
   height: 17px;
 }
 
+.receivable-card .section-icon {
+  background: var(--avatar-teal-bg);
+  color: var(--avatar-teal);
+}
+
+.receivable-card .row-amount strong {
+  color: var(--avatar-teal);
+}
+
+.zero-card .section-icon {
+  background: var(--quiet);
+  color: var(--muted);
+}
+
+.zero-card .row-amount strong {
+  color: var(--muted);
+}
+
 #add-form {
   display: grid;
   gap: 6px;
@@ -543,7 +552,7 @@ label {
   font-weight: 730;
 }
 
-input {
+input, select {
   width: 100%;
   min-width: 0;
   min-height: 41px;

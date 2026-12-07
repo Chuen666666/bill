@@ -28,7 +28,7 @@
     <body>
         <main class="auth-screen" id="auth-view" aria-labelledby="auth-title">
             <div class="panel auth-card">
-                <span class="brand-mark auth-mark"><i data-lucide="wallet"></i></span>
+                <img src="/icons/icon-192.png" width="58" height="58" alt="" />
                 <h1 id="auth-title">欠款帳本</h1>
                 <button class="button primary" id="google-button" type="button" disabled>
                     <i data-lucide="log-in"></i> 使用 Google 登入
@@ -82,72 +82,69 @@
                             <div class="art-card front"><i data-lucide="wallet"></i><span></span></div>
                         </div>
                         <div class="balance-content">
-                            <h2 id="balance-label"><i data-lucide="wallet"></i> 目前總欠款</h2>
+                            <h2 id="balance-label"><i data-lucide="wallet"></i> 我欠對方的總額</h2>
                             <p class="balance-number"><span class="currency">NT$</span> <span id="total">0</span></p>
-                            <p class="people-count">
-                                <i data-lucide="users"></i> <span id="people-count">0 位欠款對象</span>
-                            </p>
+                            <div class="balance-meta">
+                                <p class="people-count">
+                                    <i data-lucide="users"></i> <span id="people-count">0 位欠款對象</span>
+                                </p>
+                                <p class="people-count">
+                                    對方共欠我 <strong>NT$ <span id="incoming-total">0</span></strong>
+                                </p>
+                            </div>
                         </div>
                     </section>
                     <section class="panel people-card" aria-labelledby="people-title">
                         <div class="people-heading">
                             <div class="section-title">
-                                <span class="section-icon"><i data-lucide="users"></i></span>
-                                <h2 id="people-title">欠款對象</h2>
+                                <span class="section-icon"><i data-lucide="arrow-up-right"></i></span>
+                                <h2 id="people-title">我欠對方</h2>
                             </div>
                             <span class="list-count" id="list-count"></span>
                         </div>
                         <div class="list-header" id="list-header"><span>對象</span><span>欠款金額</span></div>
                         <ul id="person-list" class="person-list" aria-label="各人的欠款"></ul>
-                        <p class="empty" id="empty" hidden>目前沒有欠款。</p>
+                        <p class="empty" id="empty" hidden>目前沒有欠對方的款項。</p>
                     </section>
-                    <section class="panel people-card" id="incoming-card" aria-labelledby="incoming-title" hidden>
+                    <section
+                        class="panel people-card receivable-card"
+                        id="incoming-card"
+                        aria-labelledby="incoming-title"
+                        hidden
+                    >
                         <div class="people-heading">
                             <div class="section-title">
-                                <span class="section-icon"><i data-lucide="users"></i></span>
+                                <span class="section-icon"><i data-lucide="arrow-down-left"></i></span>
                                 <h2 id="incoming-title">對方欠我</h2>
                             </div>
                         </div>
                         <div class="list-header editable"><span>對象</span><span>欠款金額</span></div>
                         <ul id="incoming-list" class="person-list editable" aria-label="對方欠我的金額"></ul>
                     </section>
+                    <section class="panel people-card zero-card" id="zero-card" aria-labelledby="zero-title" hidden>
+                        <div class="people-heading">
+                            <div class="section-title">
+                                <span class="section-icon"><i data-lucide="check"></i></span>
+                                <h2 id="zero-title">金額為 0</h2>
+                            </div>
+                        </div>
+                        <div class="list-header editable"><span>對象</span><span>欠款金額</span></div>
+                        <ul class="person-list editable" id="zero-list" aria-label="金額為 0 的人物"></ul>
+                    </section>
                 </div>
                 <div class="entry-view" id="add-view" hidden>
-                    <div class="page-heading"><h1>新增記錄</h1></div>
+                    <div class="page-heading entry-heading">
+                        <h1>新增記錄</h1>
+                        <button class="button secondary" id="new-person-button" type="button">
+                            <i data-lucide="plus"></i> 新增人物
+                        </button>
+                    </div>
                     <div class="panel input-card">
                         <form id="add-form">
-                            <fieldset class="entry-kind">
-                                <legend>人物類型</legend>
-                                <div class="segments">
-                                    <label><input type="radio" name="kind" value="virtual" checked /> 虛擬人物</label>
-                                    <label><input type="radio" name="kind" value="shared" /> 綁定 Google</label>
-                                </div>
-                            </fieldset>
                             <label for="person">欠款對象</label>
-                            <input
-                                id="person"
-                                name="person"
-                                type="text"
-                                list="people"
-                                autocomplete="off"
-                                maxlength="40"
-                                placeholder="輸入人名"
-                                required
-                            />
-                            <datalist id="people"></datalist>
-                            <div class="google-fields" id="google-fields" hidden>
-                                <label for="target-email">對方的 Google 信箱</label>
-                                <input
-                                    id="target-email"
-                                    name="email"
-                                    type="email"
-                                    maxlength="254"
-                                    list="shared-emails"
-                                    autocomplete="off"
-                                    placeholder="name@example.com"
-                                />
-                                <datalist id="shared-emails"></datalist>
-                            </div>
+                            <select id="person" name="person" required>
+                                <option value="">請先選擇人物</option>
+                            </select>
                             <label for="amount">金額</label>
                             <div class="amount-field">
                                 <span aria-hidden="true">NT$</span
@@ -163,14 +160,50 @@
                                     required
                                 />
                             </div>
-                            <p class="field-hint" id="amount-hint">可輸入算式，例如 (120 + 80) ÷ 2。結果須為整數。</p>
+                            <p class="field-hint" id="amount-hint">
+                                正數代表我欠對方，負數代表對方欠我。可輸入最多兩位小數或算式，例如 100 ÷ 8。
+                            </p>
                             <output class="amount-result" name="result" for="amount" hidden></output>
                             <p class="form-error" role="alert" hidden></p>
-                            <button class="button primary" type="submit"><i data-lucide="plus"></i> 加入欠款</button>
+                            <button class="button primary" type="submit"><i data-lucide="plus"></i> 儲存記錄</button>
                         </form>
                     </div>
                 </div>
             </main>
+            <dialog id="person-dialog" aria-labelledby="person-title">
+                <form id="person-form">
+                    <div class="dialog-header">
+                        <h2 id="person-title">新增人物</h2>
+                        <button class="icon-button" data-close type="button" aria-label="關閉">
+                            <i data-lucide="x"></i>
+                        </button>
+                    </div>
+                    <fieldset class="entry-kind">
+                        <legend>人物類型</legend>
+                        <div class="segments">
+                            <label><input type="radio" name="kind" value="virtual" checked /> 虛擬人物</label>
+                            <label><input type="radio" name="kind" value="shared" /> 綁定 Google</label>
+                        </div>
+                    </fieldset>
+                    <label for="person-name">名稱</label>
+                    <input id="person-name" name="person" type="text" maxlength="40" required />
+                    <div class="google-fields" id="google-fields" hidden>
+                        <label for="target-email">對方的 Google 信箱</label>
+                        <input
+                            id="target-email"
+                            name="email"
+                            type="email"
+                            maxlength="254"
+                            autocomplete="off"
+                            placeholder="name@example.com"
+                        />
+                    </div>
+                    <p class="form-error" role="alert" hidden></p>
+                    <div class="dialog-actions">
+                        <button class="button primary" type="submit">新增人物</button>
+                    </div>
+                </form>
+            </dialog>
             <dialog id="nickname-dialog" aria-labelledby="nickname-title">
                 <form id="nickname-form">
                     <div class="dialog-header">
@@ -205,12 +238,13 @@
                         maxlength="120"
                         autocomplete="off"
                         spellcheck="false"
-                        aria-describedby="edit-amount-hint edit-hint"
+                        aria-describedby="edit-amount-hint"
                         required
                     />
-                    <p class="field-hint" id="edit-amount-hint">可輸入算式，例如 250 − 50。結果須為整數。</p>
+                    <p class="field-hint" id="edit-amount-hint">
+                        正數代表我欠對方，負數代表對方欠我。可輸入最多兩位小數或算式。
+                    </p>
                     <output class="amount-result" name="result" for="new-amount" hidden></output>
-                    <p class="field-hint" id="edit-hint">金額設為 0 時，這位對象會從帳本移除。</p>
                     <p class="form-error" role="alert" hidden></p>
                     <div class="dialog-actions">
                         <button class="button secondary" id="edit-sharing" type="button" hidden>
@@ -249,10 +283,33 @@
                     </div>
                     <p class="form-error" role="alert" hidden></p>
                     <div class="dialog-actions">
+                        <button class="button secondary" id="change-recipient-button" type="button">
+                            更換 Google 帳號
+                        </button>
                         <button class="button secondary" id="unlink-button" type="button">取消邀請</button>
                         <button class="button primary" id="copy-invite" type="button">複製連結</button>
                     </div>
                 </section>
+                <form id="change-recipient-form" hidden>
+                    <label for="new-recipient-email">新 Google 信箱</label>
+                    <input
+                        id="new-recipient-email"
+                        name="email"
+                        type="email"
+                        maxlength="254"
+                        placeholder="name@example.com"
+                        aria-describedby="change-recipient-hint"
+                        required
+                    />
+                    <p class="field-hint" id="change-recipient-hint">
+                        原帳號會失去存取權。新帳號接受邀請後，就能共同編輯原本的金額。
+                    </p>
+                    <p class="form-error" role="alert" hidden></p>
+                    <div class="dialog-actions">
+                        <button class="button secondary" id="cancel-recipient-change" type="button">取消</button>
+                        <button class="button primary" type="submit">更換帳號</button>
+                    </div>
+                </form>
             </dialog>
             <dialog id="receive-invite" aria-labelledby="receive-title">
                 <div class="dialog-header">

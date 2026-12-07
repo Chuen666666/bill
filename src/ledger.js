@@ -1,5 +1,6 @@
-export const maximumAmount = 99_999_999;
-export const number = new Intl.NumberFormat('zh-TW');
+const maximumAmount = 99_999_999;
+const centsPerDollar = 100;
+export const number = new Intl.NumberFormat('zh-TW', {maximumFractionDigits: 2});
 
 export function personName(value) {
     return value.trim().replace(/\s+/gu, ' ');
@@ -19,11 +20,31 @@ export function googleEmail(value) {
 }
 
 export function sortPeople(people) {
-    return [...people].sort((a, b) => b.amount - a.amount || a.person.localeCompare(b.person, 'zh-TW'));
+    return [...people].sort(
+        (a, b) => Math.abs(b.amount) - Math.abs(a.amount) || a.person.localeCompare(b.person, 'zh-TW')
+    );
 }
 
-export function validAmount(amount, minimum = 1) {
-    return Number.isSafeInteger(amount) && amount >= minimum && amount <= maximumAmount;
+export function isSharedByOther(entry, uid) {
+    return entry.kind === 'shared' && entry.ownerUid !== uid;
+}
+
+// In storage, a shared balance is signed from the owner's perspective.
+export function relativeAmount(entry, uid, amount = entry.amount) {
+    return isSharedByOther(entry, uid) ? 0 - amount : amount;
+}
+
+export function sumAmounts(amounts) {
+    return amounts.reduce((cents, amount) => cents + Math.round(amount * centsPerDollar), 0) / centsPerDollar;
+}
+
+export function validAmount(amount, {allowZero = true} = {}) {
+    return (
+        Number.isFinite(amount) &&
+        Math.abs(amount) <= maximumAmount &&
+        (allowZero || amount !== 0) &&
+        Math.round(amount * centsPerDollar) / centsPerDollar === amount
+    );
 }
 
 export function calculateAmount(value) {
@@ -87,7 +108,8 @@ export function calculateAmount(value) {
 
     try {
         const [numerator, denominator] = sum();
-        if (index === tokens.length && numerator % denominator === 0n) return Number(numerator / denominator);
+        const cents = numerator * BigInt(centsPerDollar);
+        if (index === tokens.length && cents % denominator === 0n) return Number(cents / denominator) / centsPerDollar;
     } catch {}
     return NaN;
 }
