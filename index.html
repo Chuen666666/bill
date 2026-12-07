@@ -74,7 +74,7 @@
                 <div class="notice" id="data-notice" role="status" hidden></div>
                 <div id="overview-view">
                     <div class="page-heading"><h1>欠款總覽</h1></div>
-                    <section class="balance-card" aria-labelledby="balance-label">
+                    <section class="balance-card" id="net-balance-card" aria-labelledby="balance-label">
                         <div class="balance-art" aria-hidden="true">
                             <div class="art-orbit outer"></div>
                             <div class="art-orbit inner"></div>
@@ -82,19 +82,12 @@
                             <div class="art-card front"><i data-lucide="wallet"></i><span></span></div>
                         </div>
                         <div class="balance-content">
-                            <h2 id="balance-label"><i data-lucide="wallet"></i> 我欠對方的總額</h2>
+                            <h2 id="balance-label"><i data-lucide="wallet"></i> 欠款淨額</h2>
                             <p class="balance-number"><span class="currency">NT$</span> <span id="total">0</span></p>
-                            <div class="balance-meta">
-                                <p class="people-count">
-                                    <i data-lucide="users"></i> <span id="people-count">0 位欠款對象</span>
-                                </p>
-                                <p class="people-count">
-                                    對方共欠我 <strong>NT$ <span id="incoming-total">0</span></strong>
-                                </p>
-                            </div>
+                            <p class="balance-status" id="net-balance-status" hidden></p>
                         </div>
                     </section>
-                    <section class="panel people-card" aria-labelledby="people-title">
+                    <section class="panel people-card payable-card" aria-labelledby="people-title">
                         <div class="people-heading">
                             <div class="section-title">
                                 <span class="section-icon"><i data-lucide="arrow-up-right"></i></span>

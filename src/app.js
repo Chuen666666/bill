@@ -10,7 +10,6 @@ import {
     Plus,
     Sun,
     UserRound,
-    Users,
     Wallet,
     X
 } from 'lucide';
@@ -70,7 +69,6 @@ const icons = () =>
             Plus,
             Sun,
             UserRound,
-            Users,
             Wallet,
             X
         }
@@ -244,9 +242,12 @@ function render() {
     const incoming = sorted.filter((entry) => amountForViewer(entry) < 0);
     const settled = sorted.filter((entry) => entry.amount === 0);
     const waiting = !account || phase !== 'ready';
-    byId('total').textContent = waiting ? '—' : number.format(sumAmounts(outgoing.map(amountForViewer)));
-    byId('incoming-total').textContent = waiting ? '—' : number.format(0 - sumAmounts(incoming.map(amountForViewer)));
-    byId('people-count').textContent = waiting ? '欠款對象' : outgoing.length + ' 位欠款對象';
+    const net = waiting ? 0 : sumAmounts(people.map(amountForViewer));
+    byId('total').textContent = waiting ? '—' : (net > 0 ? '+' : '') + number.format(net);
+    byId('net-balance-card').dataset.valueSign = String(Math.sign(net));
+    const netStatus = byId('net-balance-status');
+    netStatus.textContent = net > 0 ? '我欠對方較多' : net < 0 ? '對方欠我較多' : '目前無淨欠款';
+    netStatus.hidden = waiting;
     byId('list-count').textContent = waiting ? '' : '共 ' + outgoing.length + ' 位';
     byId('list-header').hidden = !outgoing.length || waiting;
     byId('empty').hidden = Boolean(outgoing.length) || waiting;
