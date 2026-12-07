@@ -10,7 +10,6 @@ import {
     Plus,
     Sun,
     UserRound,
-    Wallet,
     X
 } from 'lucide';
 import {setupAmountKeypads} from './amount-keypad.js';
@@ -46,9 +45,11 @@ const editForm = byId('edit-form');
 const editDialog = byId('edit');
 const authView = byId('auth-view');
 const appView = byId('app-view');
+const ledgerMain = byId('ledger-main');
 const accountMenu = byId('account-menu');
 const accountTrigger = byId('account-trigger');
 const accountPhoto = byId('account-photo');
+const fallbackPhoto = accountPhoto.getAttribute('src');
 const nicknameButton = byId('nickname-button');
 const nicknameDialog = byId('nickname-dialog');
 const nicknameForm = byId('nickname-form');
@@ -69,7 +70,6 @@ const icons = () =>
             Plus,
             Sun,
             UserRound,
-            Wallet,
             X
         }
     });
@@ -189,7 +189,7 @@ function renderPersonSelection() {
     const prompt = byId('person-prompt');
     prompt.hidden = Boolean(entry) || phase !== 'ready';
     prompt.textContent = people.length ? '點選上方的人物即可查看金額或新增記錄。' : '請先新增人物。';
-    byId('selected-person-name').textContent = entry ? labelFor(entry) : '';
+    byId('selected-person-name').textContent = entry ? labelFor(entry) : '所選人物';
     const meta = byId('selected-person-meta');
     const email = entry ? otherEmailFor(entry) : '';
     meta.textContent = email ?? '';
@@ -236,6 +236,7 @@ function renderPersonPicker() {
 function render() {
     authView.hidden = Boolean(account);
     appView.hidden = !account;
+    ledgerMain.hidden = !account;
     renderAuth();
     const sorted = sortPeople(people);
     const outgoing = sorted.filter((entry) => amountForViewer(entry) > 0);
@@ -314,7 +315,7 @@ function accountChanged(user) {
     const googlePhoto = user?.providerData.find(({providerId}) => providerId === 'google.com')?.photoURL;
     accountPhoto.hidden = true;
     if (/^https:\/\/[\w-]+\.googleusercontent\.com\//u.test(googlePhoto ?? '')) accountPhoto.src = googlePhoto;
-    else accountPhoto.removeAttribute('src');
+    else accountPhoto.src = fallbackPhoto;
     authState = 'ready';
     setError(authView);
     people = [];
@@ -527,7 +528,7 @@ editForm.addEventListener('submit', async (event) => {
 });
 
 accountPhoto.addEventListener('load', () => {
-    accountPhoto.hidden = !accountPhoto.naturalWidth;
+    accountPhoto.hidden = accountPhoto.getAttribute('src') === fallbackPhoto || !accountPhoto.naturalWidth;
 });
 accountPhoto.addEventListener('error', () => {
     accountPhoto.hidden = true;

@@ -1,10 +1,33 @@
-# 欠款帳本開發指引
+# Debt Ledger Development Guidelines
 
-- 維護繁體中文的一頁式欠款帳本。每人一筆目前金額，新增金額時累加到該人物的金額與全部欠款總額。
-- 使用 Firebase Authentication 的 Google 登入。虛擬人物保留在原本的 `users/{uid}/people/{id}`，只有本人能存取。
-- 登入狀態由 Firebase Authentication 保留在瀏覽器。帳本必須等驗證完成才顯示，切換帳號或登出時同步清除頁面上的私人資料。
-- 共享邀請以已驗證的 Google 信箱辨識對方，接受後才將對方 UID 加入 `sharedDebts` 的成員。轉換既有虛擬人物及解除共享時，以 Firestore 交易更新金額與關聯。上線共享功能前，同步發佈新版 `firestore.rules`。
-- 發送修改前執行 `npm run check`。首次使用此檢出目錄時設定 `git config core.hooksPath .githooks`，讓每次推送自動檢查即將推送的版本。
-- Lint 和格式規則沿用 VS Code 使用者全域設定。所有文字檔維持 LF。
-- 功能修改後執行 `npm run build`。Firebase Web 設定放在本機 `.env.local` 或 Cloudflare 的建置變數。
-- PWA 的 Service Worker 由 Vite 建置產生。離線快取限本專案的靜態資源，帳款與登入請求維持連線處理。用 `npm run preview` 驗證正式建置的安裝與離線行為。
+## Documentation
+
+- Update this file with every project change. Write it in English for agents and keep the guidance aligned with features, fixes, design, data, configuration, and workflow changes.
+- Keep README.md short and approachable in Traditional Chinese. Update its user-facing instructions when the experience or basic setup changes.
+
+## Product behavior
+
+- The debt ledger is a single-page Vite app for tracking one current balance per person. The overview groups positive balances, negative balances, and zero balances. Its summary shows one signed net amount. Red means the viewer owes more, green means others owe the viewer more, and gray means the net is zero. Preserve the sign and text labels alongside color.
+- Users add a virtual or Google-linked person at zero, select an existing person from the horizontal picker, and enter an adjustment. Zero balances remain available for future entries. Correcting a balance replaces it. The mobile keypad and desktop input both support decimals, parentheses, and standard four-operation precedence.
+- The UI uses paper-toned surfaces, ruled rows, and aligned amount columns with a dark counterpart. Keep the layout responsive and make monetary values visually distinct from labels. When changing the theme backgrounds, keep the CSS, the initial theme color in index.html, and the light PWA manifest color aligned.
+
+## Data and access
+
+- The amount field stores signed TWD values with at most two decimal places and an absolute limit of NT$99,999,999 per record. A positive balance means the viewer owes money. A negative balance means they are owed money. Use the exact expression evaluator and cent-based sum in src/ledger.js.
+- Virtual people live under `users/{uid}/people/{id}` and are private to the owner. Shared balances are stored in `sharedDebts` from the owner's perspective. The recipient sees the opposite sign. Keep this conversion for viewing, adding, and correcting amounts.
+- Share invitations use the recipient's verified Google email. Acceptance adds that user's UID to the member list. Use Firestore transactions for adjustments, virtual-to-shared conversion, unlinking, and changes to the recipient. Changing the recipient preserves the shared record and balance, revokes the old account, and requires the new account to accept.
+- Use Firebase Authentication with Google sign-in and browser-local persistence. Initialize the popup only on the sign-in action. Hide ledger content until authentication resolves. Clear personal data on account changes and sign-out. The account menu updates the Firebase display name for future invitations and also supports signing out.
+
+## Code and verification
+
+- index.html defines the views and dialogs. src/app.js binds UI state and actions. src/amount-keypad.js handles touch input, src/ledger.js handles money operations, src/firebase.js handles transactions and subscriptions, and src/sharing.js manages invitation UI.
+- Use Node.js 24.12 or later. Run `npm ci` and `npm run dev` for local work. Supply the four Firebase Web settings listed in .env.example through .env.local or the Cloudflare build environment. Authorize localhost and the live domain in Firebase. Publish firestore.rules to the matching Firebase project.
+- Use the user's global VS Code lint and format settings. Keep LF in text files. Run `npm run format`, `npm run check`, and `npm run build` as appropriate. The checker reads VS Code settings and the installed Prettier extension. Set `VSCODE_USER_SETTINGS` and `VSCODE_EXTENSIONS_DIR` when using a non-default installation or profile.
+- For markup or styling changes, use Nu HTML Checker on index.html and the generated dist/index.html. Run its `--css` check on src/styles.css and cross-check with the W3C CSS Validation Service where available. The CSS service may report that it cannot statically check custom properties. VS Code's configured Prettier may retain trailing slashes on void elements, which Nu reports as informational messages. Keep one visible main landmark in each authentication state.
+- The Vite build generates the PWA service worker. Offline caching contains project-owned static assets only. Ledger data and authentication requests stay online. Installation uses browser controls. Use `npm run preview` to verify installation and offline behavior.
+
+## Release workflow
+
+- Configure `git config core.hooksPath .githooks` in each checkout. The pre-push hook checks the commits being pushed. Use a feature branch and pull request for protected main. Use the repository's auto-merge workflow when the change is ready.
+- Update and publish firestore.rules before merging app changes that depend on new storage rules or sharing permissions. Verify the behavior with the local Firestore emulator when changing access or transactions.
+- Cloudflare Workers Builds deploys main to bill.chuen666666.com using `npm run build` and `npx wrangler deploy`. The Wrangler configuration serves dist/ as static assets. Confirm the resulting Cloudflare build and the new content on the live domain.
