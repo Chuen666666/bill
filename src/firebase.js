@@ -13,6 +13,11 @@ import {
 import {googleEmail, makeKey, personKey, personName, relativeAmount, sumAmounts, validAmount} from './ledger.js';
 
 export async function connectFirebase(config) {
+    const app = initializeApp(config);
+    const auth = initializeAuth(app, {
+        persistence: [indexedDBLocalPersistence, browserLocalPersistence]
+    });
+    auth.languageCode = 'zh-TW';
     const {
         collection,
         doc,
@@ -24,15 +29,9 @@ export async function connectFirebase(config) {
         runTransaction,
         where
     } = await import('firebase/firestore');
-    const app = initializeApp(config);
-    const auth = initializeAuth(app, {
-        persistence: [indexedDBLocalPersistence, browserLocalPersistence],
-        popupRedirectResolver: browserPopupRedirectResolver
-    });
     const db = getFirestore(app);
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({prompt: 'select_account'});
-    auth.languageCode = 'zh-TW';
 
     const people = (uid) => collection(db, 'users', uid, 'people');
     const bindings = (uid) => collection(db, 'users', uid, 'sharedPeople');
@@ -212,7 +211,7 @@ export async function connectFirebase(config) {
 
     return {
         onAccount: (callback) => onAuthStateChanged(auth, callback),
-        signIn: () => signInWithPopup(auth, provider),
+        signIn: () => signInWithPopup(auth, provider, browserPopupRedirectResolver),
         signOut: () => signOut(auth),
         updateNickname: (user, displayName) => updateProfile(user, {displayName}),
         watch,

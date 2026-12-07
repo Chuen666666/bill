@@ -133,18 +133,24 @@
                     </section>
                 </div>
                 <div class="entry-view" id="add-view" hidden>
-                    <div class="page-heading entry-heading">
-                        <h1>新增記錄</h1>
-                        <button class="button secondary" id="new-person-button" type="button">
-                            <i data-lucide="plus"></i> 新增人物
+                    <div class="page-heading"><h1>新增記錄</h1></div>
+                    <div class="person-strip" role="group" aria-label="欠款對象">
+                        <button class="person-choice new-person" id="new-person-button" type="button">
+                            <span class="avatar" aria-hidden="true"><i data-lucide="plus"></i></span> 新增人物
                         </button>
+                        <div class="person-choices" id="person-choices"></div>
                     </div>
                     <div class="panel input-card">
-                        <form id="add-form">
-                            <label for="person">欠款對象</label>
-                            <select id="person" name="person" required>
-                                <option value="">請先選擇人物</option>
-                            </select>
+                        <p class="field-hint" id="person-prompt" hidden></p>
+                        <form id="add-form" aria-labelledby="selected-person-name" hidden>
+                            <div class="entry-person" aria-live="polite">
+                                <h2 id="selected-person-name"></h2>
+                                <p class="field-hint" id="selected-person-meta" hidden></p>
+                                <p class="entry-balance">
+                                    <span id="selected-balance-label"></span>
+                                    <strong id="selected-balance"></strong>
+                                </p>
+                            </div>
                             <label for="amount">金額</label>
                             <div class="amount-field">
                                 <span aria-hidden="true">NT$</span
@@ -164,6 +170,13 @@
                                 正數代表我欠對方，負數代表對方欠我。可輸入最多兩位小數或算式，例如 100 ÷ 8。
                             </p>
                             <output class="amount-result" name="result" for="amount" hidden></output>
+                            <div
+                                class="amount-keypad"
+                                data-amount-keypad
+                                role="group"
+                                aria-label="金額鍵盤"
+                                hidden
+                            ></div>
                             <p class="form-error" role="alert" hidden></p>
                             <button class="button primary" type="submit"><i data-lucide="plus"></i> 儲存記錄</button>
                         </form>
@@ -245,6 +258,7 @@
                         正數代表我欠對方，負數代表對方欠我。可輸入最多兩位小數或算式。
                     </p>
                     <output class="amount-result" name="result" for="new-amount" hidden></output>
+                    <div class="amount-keypad" data-amount-keypad role="group" aria-label="金額鍵盤" hidden></div>
                     <p class="form-error" role="alert" hidden></p>
                     <div class="dialog-actions">
                         <button class="button secondary" id="edit-sharing" type="button" hidden>
@@ -326,6 +340,27 @@
             </dialog>
             <div class="toast" id="toast" role="status" hidden></div>
         </div>
+        <template id="amount-keypad">
+            <button type="button" data-key="7">7</button>
+            <button type="button" data-key="8">8</button>
+            <button type="button" data-key="9">9</button>
+            <button type="button" class="key-operator" data-key="÷" aria-label="除">÷</button>
+            <button type="button" class="key-operator" data-key="(" aria-label="左括號">(</button>
+            <button type="button" data-key="4">4</button>
+            <button type="button" data-key="5">5</button>
+            <button type="button" data-key="6">6</button>
+            <button type="button" class="key-operator" data-key="×" aria-label="乘">×</button>
+            <button type="button" class="key-operator" data-key=")" aria-label="右括號">)</button>
+            <button type="button" data-key="1">1</button>
+            <button type="button" data-key="2">2</button>
+            <button type="button" data-key="3">3</button>
+            <button type="button" class="key-operator" data-key="−" aria-label="減">−</button>
+            <button type="button" class="key-operator" data-key="delete" aria-label="退格">⌫</button>
+            <button type="button" class="key-zero" data-key="0">0</button>
+            <button type="button" data-key="." aria-label="小數點">.</button>
+            <button type="button" class="key-operator" data-key="+" aria-label="加">+</button>
+            <button type="button" class="key-operator key-clear" data-key="clear">清除</button>
+        </template>
         <script type="module" src="/src/app.js"></script>
     </body>
 </html>

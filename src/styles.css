@@ -74,7 +74,7 @@ body {
   padding-inline: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
 }
 
-button, input, select {
+button, input {
   font: inherit;
 }
 
@@ -87,7 +87,7 @@ button:disabled {
   opacity: .6;
 }
 
-a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {
+a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
@@ -315,17 +315,122 @@ h1 {
   line-height: 1.15;
 }
 
-.entry-view {
+.entry-view .input-card {
   max-width: 37.5rem;
   margin-inline: auto;
 }
 
-.entry-heading {
+.person-strip, .person-choices {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.person-strip {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 4px 4px 9px;
+  margin-bottom: 14px;
+}
+
+.person-choice {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  max-width: 13rem;
+  padding: 5px 11px 5px 6px;
+  border: 1px solid var(--field-line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.person-choice:hover {
+  background: var(--hover);
+}
+
+.person-choice[aria-pressed="true"] {
+  border-color: var(--focus);
+  background: var(--pale);
+  color: var(--emphasis);
+}
+
+.person-choice-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.new-person {
+  border-style: dashed;
+  color: var(--emphasis);
+}
+
+.entry-person {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.entry-person h2 {
+  font-size: 1.2rem;
+}
+
+.entry-balance {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.entry-balance strong {
+  color: var(--emphasis);
+  font-size: 1.1rem;
+}
+
+.amount-keypad {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin-block: 8px 12px;
+}
+
+.amount-keypad button {
+  min-height: 44px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--quiet);
+  color: var(--ink);
+  font-size: 1.15rem;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+
+.amount-keypad .key-operator {
+  background: var(--pale);
+  color: var(--emphasis);
+}
+
+.amount-keypad button:active {
+  border-color: var(--focus);
+  background: var(--hover);
+}
+
+.amount-keypad .key-zero {
+  grid-column: span 2;
+}
+
+.amount-keypad .key-clear {
+  font-size: .875rem;
 }
 
 .notice {
@@ -552,7 +657,7 @@ label {
   font-weight: 730;
 }
 
-input, select {
+input {
   width: 100%;
   min-width: 0;
   min-height: 41px;

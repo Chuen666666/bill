@@ -14,6 +14,7 @@ import {
     Wallet,
     X
 } from 'lucide';
+import {setupAmountKeypads} from './amount-keypad.js';
 import {
     calculateAmount,
     isSharedByOther,
@@ -38,7 +39,7 @@ const config = {
 const configured = Object.values(config).every((value) => value?.trim());
 const byId = (id) => document.getElementById(id);
 const addForm = byId('add-form');
-const personSelect = byId('person');
+const personChoices = byId('person-choices');
 const personForm = byId('person-form');
 const personDialog = byId('person-dialog');
 const targetEmail = byId('target-email');
@@ -88,6 +89,7 @@ let snapshotFromCache = false;
 let sharedUnavailable = false;
 let editing;
 let selectedPersonId = '';
+let rosterKey = '';
 let toastTimer;
 
 const connected = () => navigator.onLine && !snapshotFromCache && phase === 'ready';
@@ -120,15 +122,18 @@ function toast(message) {
     toastTimer = window.setTimeout(() => (element.hidden = true), 4500);
 }
 
+function labelAvatar(avatar, name, index) {
+    avatar.textContent = Array.from(name)[0] ?? '';
+    avatar.dataset.color = String(index % 4);
+}
+
 function rowFor(entry, index) {
     const row = document.createElement('li');
     row.className = 'person-row';
     row.innerHTML =
         '<span class="person-identity"><span class="avatar" aria-hidden="true"></span><span class="person-info"><span class="person-name"></span><span class="entry-kind-label"></span></span></span><span class="row-amount"><span>NT$</span> <strong></strong></span>';
     const name = labelFor(entry);
-    const avatar = row.querySelector('.avatar');
-    avatar.textContent = Array.from(name)[0];
-    avatar.dataset.color = String(index % 4);
+    labelAvatar(row.querySelector('.avatar'), name, index);
     row.querySelector('.person-name').textContent = name;
     const typeLabel = row.querySelector('.entry-kind-label');
     const shared = entry.kind === 'shared';
@@ -176,16 +181,58 @@ function renderAuth() {
     status.hidden = !message;
 }
 
-function renderPersonOptions() {
+function otherEmailFor(entry) {
+    return isSharedByOther(entry, account?.uid) ? entry.ownerEmail : entry.targetEmail;
+}
+
+function renderPersonSelection() {
+    const entry = phase === 'ready' ? people.find(({id}) => id === selectedPersonId) : undefined;
+    addForm.hidden = !entry;
+    const prompt = byId('person-prompt');
+    prompt.hidden = Boolean(entry) || phase !== 'ready';
+    prompt.textContent = people.length ? '點選上方的人物即可查看金額或新增記錄。' : '請先新增人物。';
+    byId('selected-person-name').textContent = entry ? labelFor(entry) : '';
+    const meta = byId('selected-person-meta');
+    const email = entry ? otherEmailFor(entry) : '';
+    meta.textContent = email ?? '';
+    meta.hidden = !email;
+    const amount = entry ? amountForViewer(entry) : 0;
+    byId('selected-balance-label').textContent = amount > 0 ? '我欠對方' : amount < 0 ? '對方欠我' : '目前金額';
+    byId('selected-balance').textContent = entry ? 'NT$ ' + number.format(amount) : '';
+    for (const button of personChoices.children) {
+        button.setAttribute('aria-pressed', String(button.dataset.personId === entry?.id));
+    }
+}
+
+function renderPersonPicker() {
     const entries = phase === 'ready' ? people : [];
-    const options = entries.map((entry) => {
-        const name = labelFor(entry);
-        const otherEmail = isSharedByOther(entry, account?.uid) ? entry.ownerEmail : entry.targetEmail;
-        return new Option(otherEmail ? name + '（' + otherEmail + '）' : name, entry.id);
-    });
-    options.sort((a, b) => a.text.localeCompare(b.text, 'zh-TW'));
-    personSelect.replaceChildren(new Option('請先選擇人物', ''), ...options);
-    personSelect.value = options.some((option) => option.value === selectedPersonId) ? selectedPersonId : '';
+    const roster = entries
+        .map((entry) => ({id: entry.id, name: labelFor(entry), email: otherEmailFor(entry)}))
+        .sort((a, b) => a.name.localeCompare(b.name, 'zh-TW'));
+    const key = JSON.stringify(roster);
+    if (key !== rosterKey) {
+        rosterKey = key;
+        personChoices.replaceChildren(
+            ...roster.map(({id, name, email}, index) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'person-choice';
+                button.dataset.personId = id;
+                button.setAttribute('aria-controls', 'add-form');
+                if (email) button.setAttribute('aria-label', name + '（' + email + '）');
+                const avatar = document.createElement('span');
+                avatar.className = 'avatar';
+                avatar.setAttribute('aria-hidden', 'true');
+                labelAvatar(avatar, name, index);
+                const label = document.createElement('span');
+                label.className = 'person-choice-name';
+                label.textContent = name;
+                button.append(avatar, label);
+                return button;
+            })
+        );
+    }
+    renderPersonSelection();
 }
 
 function render() {
@@ -213,7 +260,7 @@ function render() {
     byId('incoming-list').replaceChildren(...(waiting ? [] : incoming.map(rowFor)));
     byId('zero-card').hidden = waiting || !settled.length;
     byId('zero-list').replaceChildren(...(waiting ? [] : settled.map(rowFor)));
-    renderPersonOptions();
+    renderPersonPicker();
     icons();
 }
 
@@ -339,8 +386,19 @@ function renderAmountPreview(form) {
 addForm.elements.amount.addEventListener('input', () => renderAmountPreview(addForm));
 editForm.elements.amount.addEventListener('input', () => renderAmountPreview(editForm));
 personForm.addEventListener('change', syncEntryKind);
-personSelect.addEventListener('change', () => {
-    selectedPersonId = personSelect.value;
+function selectPerson(id) {
+    if (id !== selectedPersonId) {
+        selectedPersonId = id;
+        addForm.elements.amount.value = '';
+        renderAmountPreview(addForm);
+        setError(addForm);
+    }
+    renderPersonSelection();
+}
+
+personChoices.addEventListener('click', (event) => {
+    const id = event.target.closest('[data-person-id]')?.dataset.personId;
+    if (id) selectPerson(id);
 });
 syncEntryKind();
 
@@ -377,8 +435,7 @@ personForm.addEventListener('submit', async (event) => {
         const shared = wantsSharing ? await firebase.invitePerson(user, {person, email: targetEmail.value}) : null;
         const id = shared?.id ?? (await firebase.createPerson(user.uid, person));
         if (account?.uid !== user.uid) return;
-        selectedPersonId = id;
-        renderPersonOptions();
+        selectPerson(id);
         personDialog.close();
         toast('已新增 ' + person + '。');
         if (shared) sharing.show(shared);
@@ -393,8 +450,10 @@ addForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!account) return;
     setError(addForm);
-    const entry = people.find(({id}) => id === personSelect.value);
-    const amount = calculateAmount(addForm.elements.amount.value);
+    const entry = people.find(({id}) => id === selectedPersonId);
+    const input = addForm.elements.amount;
+    const expression = input.value;
+    const amount = calculateAmount(expression);
     if (!entry) {
         setError(addForm, '請先選擇人物。');
         return;
@@ -418,9 +477,11 @@ addForm.addEventListener('submit', async (event) => {
     try {
         await firebase.adjustAmount(uid, entry, amount);
         if (account?.uid !== uid) return;
-        addForm.elements.amount.value = '';
-        renderAmountPreview(addForm);
-        addForm.elements.amount.focus();
+        if (selectedPersonId === entry.id && input.value === expression) {
+            input.value = '';
+            renderAmountPreview(addForm);
+            input.focus();
+        }
         toast('已新增 ' + labelFor(entry) + ' 的記錄。');
     } catch (error) {
         if (account?.uid === uid) setError(addForm, writeMessage(error));
@@ -576,6 +637,7 @@ window.addEventListener('online', render);
 window.addEventListener('offline', render);
 syncNavigation();
 setupTheme();
+setupAmountKeypads();
 setupPwa();
 render();
 if (configured) {
