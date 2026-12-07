@@ -458,7 +458,15 @@ h1 {
   padding: 29px;
   color: white;
   border-radius: var(--radius);
-  background: linear-gradient(130deg, #362065, #5837a4 72%, #6945bd);
+  background: linear-gradient(130deg, #303844, #495567);
+}
+
+.balance-card[data-value-sign="1"] {
+  background: linear-gradient(130deg, #542734, #8c3b47);
+}
+
+.balance-card[data-value-sign="-1"] {
+  background: linear-gradient(130deg, #163e35, #246b55);
 }
 
 .balance-content {
@@ -475,7 +483,7 @@ h1 {
   gap: 9px;
   font-size: 1rem;
   font-weight: 650;
-  color: #eee2ff;
+  color: #ffffffe6;
 }
 
 .balance-content h2 svg {
@@ -489,7 +497,7 @@ h1 {
   flex-wrap: wrap;
   gap: 10px;
   max-width: 100%;
-  margin-top: 22px;
+  margin-block: 22px 16px;
   font-size: clamp(2.6rem, 6vw, 4.5rem);
   font-weight: 780;
   letter-spacing: -.055em;
@@ -501,33 +509,17 @@ h1 {
 .currency {
   font-size: clamp(1.3rem, 3vw, 2rem);
   letter-spacing: -.06em;
-  color: #e8d9ff;
+  color: #ffffffdb;
 }
 
-.balance-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.balance-status {
   margin-top: auto;
-  padding-top: 16px;
-}
-
-.people-count {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
   padding: 7px 10px;
   border-radius: 8px;
-  color: #f4ebff;
+  color: white;
   background: #fff2;
   font-size: .875rem;
   font-weight: 650;
-}
-
-.people-count svg {
-  width: 16px;
-  height: 16px;
 }
 
 .balance-art {
@@ -538,7 +530,7 @@ h1 {
 
 .art-orbit {
   position: absolute;
-  border: 1px solid #d6baff45;
+  border: 1px solid #fff4;
   border-radius: 50%;
 }
 
@@ -561,15 +553,15 @@ h1 {
   width: 153px;
   height: 99px;
   border-radius: 16px;
-  border: 1px solid #e0cfff65;
-  box-shadow: 0 12px 29px #2915594d;
+  border: 1px solid #fff5;
+  box-shadow: 0 12px 29px #0003;
 }
 
 .art-card.back {
   right: 42px;
   bottom: 47px;
   transform: rotate(12deg);
-  background: linear-gradient(145deg, #b098e870, #8c6bc68c);
+  background: linear-gradient(145deg, #fff3, #fff1);
 }
 
 .art-card.front {
@@ -581,8 +573,8 @@ h1 {
   align-items: start;
   justify-content: space-between;
   padding: 15px;
-  color: #f3e8ff;
-  background: linear-gradient(145deg, #b397f0e0, #7a55c4);
+  color: white;
+  background: linear-gradient(145deg, #fff6, #fff2);
 }
 
 .art-card.front svg {
@@ -595,7 +587,7 @@ h1 {
   width: 53px;
   height: 5px;
   border-radius: 8px;
-  background: #f3e8ff9c;
+  background: #fff9;
 }
 
 .input-card {
@@ -624,6 +616,15 @@ h1 {
 .section-icon svg {
   width: 17px;
   height: 17px;
+}
+
+.payable-card .section-icon {
+  background: var(--avatar-rose-bg);
+  color: var(--avatar-rose);
+}
+
+.payable-card .row-amount strong {
+  color: var(--avatar-rose);
 }
 
 .receivable-card .section-icon {
