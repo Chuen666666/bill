@@ -1,6 +1,6 @@
 import {initializeApp} from 'firebase/app';
 import {getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut} from 'firebase/auth';
-import {personKey, validAmount} from './ledger.js';
+import {personKey, personName, validAmount} from './ledger.js';
 
 export async function connectFirebase(config) {
     const {collection, doc, getFirestore, onSnapshot, runTransaction} = await import('firebase/firestore');
@@ -24,13 +24,15 @@ export async function connectFirebase(config) {
                 onError
             ),
         async addAmount(uid, person, increment) {
-            const reference = doc(people(uid), await personKey(person));
+            const name = personName(person);
+            if (!name || name.length > 40 || !validAmount(increment)) throw new Error('invalid-entry');
+            const reference = doc(people(uid), await personKey(name));
             return runTransaction(db, async (transaction) => {
                 const snapshot = await transaction.get(reference);
                 const current = snapshot.data();
                 const amount = (current?.amount ?? 0) + increment;
                 if (!validAmount(amount)) throw new Error('amount-limit');
-                transaction.set(reference, {person: current?.person ?? person, amount});
+                transaction.set(reference, {person: current?.person ?? name, amount});
             });
         },
         correctAmount(uid, entry, amount) {
