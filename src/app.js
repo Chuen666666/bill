@@ -1,7 +1,8 @@
-import {createIcons, Download, LogIn, PenLine, Plus, Users, Wallet, X} from 'lucide';
-import {number, personName, samples, sortPeople, validAmount} from './ledger.js';
+import {createIcons, Download, LogIn, LogOut, PenLine, Plus, Users, Wallet, X} from 'lucide';
+import {number, personName, sortPeople, validAmount} from './ledger.js';
 import {setupPwa} from './pwa.js';
 import {setupSharing} from './sharing.js';
+import {setupTheme} from './theme.js';
 import './styles.css';
 
 const config = {
@@ -16,17 +17,21 @@ const addForm = byId('add-form');
 const targetEmail = byId('target-email');
 const editForm = byId('edit-form');
 const editDialog = byId('edit');
-const signInDialog = byId('sign-in');
+const authView = byId('auth-view');
+const appView = byId('app-view');
 const accountButton = byId('account-button');
 const googleButton = byId('google-button');
 const personList = byId('person-list');
-const icons = () => createIcons({icons: {Download, LogIn, PenLine, Plus, Users, Wallet, X}});
+const icons = () => createIcons({icons: {Download, LogIn, LogOut, PenLine, Plus, Users, Wallet, X}});
 
 let firebase;
 let account;
 let unsubscribe;
-let people = samples;
-let phase = configured ? 'connecting' : 'sample';
+let authState = configured ? 'checking' : 'unconfigured';
+let signingIn = false;
+let invitationSignIn = false;
+let people = [];
+let phase = 'signed-out';
 let notice = '';
 let snapshotFromCache = false;
 let sharedUnavailable = false;
@@ -40,7 +45,10 @@ const sharing = setupSharing({
     account: () => account,
     service: () => firebase,
     canManage: () => connected() && !sharedUnavailable,
-    askToSignIn: () => openSignIn('請使用受邀的 Google 帳號登入。'),
+    askToSignIn: (invited) => {
+        invitationSignIn = invited;
+        renderAuth();
+    },
     setError,
     toast,
     writeMessage
@@ -90,7 +98,6 @@ function rowFor(entry, index) {
 
 function statusMessage() {
     if (!navigator.onLine) {
-        if (!account) return '目前離線。恢復連線後即可使用 Google 登入。';
         if (phase === 'ready') return '目前離線，顯示本次已載入的帳本。恢復連線後即可儲存。';
         return '目前離線。恢復連線後即可載入你的帳本。';
     }
@@ -99,17 +106,37 @@ function statusMessage() {
     return notice;
 }
 
+function authMessage() {
+    if (authState === 'checking') return '正在確認登入狀態…';
+    if (!navigator.onLine) return '恢復連線後即可使用 Google 登入。';
+    if (authState === 'unconfigured') return '此站尚未啟用 Google 登入。';
+    if (authState === 'error') return 'Google 登入暫時無法使用，請重新載入後再試。';
+    if (signingIn) return '正在登入…';
+    return invitationSignIn ? '請使用受邀的 Google 帳號登入。' : '';
+}
+
+function renderAuth() {
+    if (account) return;
+    googleButton.disabled = authState !== 'ready' || signingIn || !navigator.onLine;
+    const status = byId('auth-status');
+    const message = authMessage();
+    status.textContent = message;
+    status.hidden = !message;
+}
+
 function render() {
+    authView.hidden = Boolean(account);
+    appView.hidden = !account;
+    renderAuth();
     const sorted = sortPeople(people.filter((entry) => !isIncoming(entry)));
     const incoming = sortPeople(people.filter(isIncoming));
     const total = sorted.reduce((sum, entry) => sum + entry.amount, 0);
-    const waiting = ['loading', 'connecting', 'error'].includes(phase);
+    const waiting = !account || phase !== 'ready';
     byId('total').textContent = waiting ? '—' : number.format(total);
     byId('people-count').textContent = waiting
         ? '欠款對象'
         : sorted.filter((entry) => entry.amount > 0).length + ' 位欠款對象';
     byId('list-count').textContent = waiting ? '' : '共 ' + sorted.length + ' 位';
-    byId('sample-badge').hidden = phase !== 'sample';
     byId('list-header').hidden = !sorted.length || waiting;
     byId('empty').hidden = Boolean(sorted.length) || waiting;
     const message = statusMessage();
@@ -117,35 +144,17 @@ function render() {
     byId('data-notice').hidden = !message;
     byId('account-name').textContent = account?.displayName || account?.email || '';
     byId('account-name').hidden = !account;
-    byId('account-label').textContent = account ? '登出' : '使用 Google 登入';
     personList.classList.toggle('editable', Boolean(account));
     byId('list-header').classList.toggle('editable', Boolean(account));
     personList.replaceChildren(...(waiting ? [] : sorted.map(rowFor)));
     byId('incoming-card').hidden = waiting || !incoming.length;
     byId('incoming-list').replaceChildren(...(waiting ? [] : incoming.map(rowFor)));
-    const owned = account && !waiting ? sorted : [];
+    const owned = waiting ? [] : sorted;
     byId('people').replaceChildren(...owned.map((entry) => new Option(entry.person)));
     byId('shared-emails').replaceChildren(
         ...owned.filter((entry) => entry.kind === 'shared').map((entry) => new Option(entry.targetEmail))
     );
     icons();
-}
-
-function openSignIn(description = '使用 Google 登入後即可儲存自己的欠款。') {
-    setError(signInDialog);
-    if (!signInDialog.open) signInDialog.showModal();
-    if (!navigator.onLine) {
-        googleButton.hidden = true;
-        byId('sign-in-description').textContent = '恢復連線後即可使用 Google 登入。';
-    } else if (firebase) {
-        googleButton.hidden = false;
-        byId('sign-in-description').textContent = description;
-    } else {
-        googleButton.hidden = true;
-        byId('sign-in-description').textContent = configured
-            ? 'Google 登入目前無法連線，請重新載入後再試。'
-            : '此環境尚未設定 Firebase，現在可查看範例資料。';
-    }
 }
 
 function openEditor(entry) {
@@ -166,26 +175,34 @@ function openEditor(entry) {
 function accountChanged(user) {
     unsubscribe?.();
     if (account && user?.uid !== account.uid) {
+        appView.hidden = true;
         editDialog.close();
-        sharing.close();
+        byId('install-help').close();
+        sharing.reset();
+        editing = undefined;
+        editForm.reset();
+        setError(editForm);
+        byId('edit-person').textContent = '';
         addForm.reset();
         syncEntryKind();
         setError(addForm);
+        window.clearTimeout(toastTimer);
+        byId('toast').textContent = '';
         byId('toast').hidden = true;
     }
     account = user;
+    authState = 'ready';
+    setError(authView);
+    people = [];
     snapshotFromCache = false;
     sharedUnavailable = false;
     if (!user) {
-        people = samples;
-        phase = 'sample';
+        phase = 'signed-out';
         notice = '';
         render();
         sharing.syncInvite();
         return;
     }
-    signInDialog.close();
-    people = [];
     phase = 'loading';
     notice = '正在載入你的帳本…';
     render();
@@ -238,15 +255,12 @@ syncEntryKind();
 
 addForm.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (!account) return;
     setError(addForm);
     const person = personName(byId('person').value);
     const amount = byId('amount').valueAsNumber;
     if (!person || !validAmount(amount)) {
         setError(addForm, '請輸入人名與有效的整數金額。');
-        return;
-    }
-    if (!account) {
-        openSignIn();
         return;
     }
     if (!navigator.onLine || snapshotFromCache) {
@@ -315,10 +329,7 @@ editForm.addEventListener('submit', async (event) => {
 });
 
 accountButton.addEventListener('click', async () => {
-    if (!account) {
-        openSignIn();
-        return;
-    }
+    if (!account) return;
     accountButton.disabled = true;
     try {
         await firebase.signOut();
@@ -330,14 +341,17 @@ accountButton.addEventListener('click', async () => {
 });
 
 googleButton.addEventListener('click', async () => {
-    googleButton.disabled = true;
-    setError(signInDialog);
+    if (googleButton.disabled || account || !firebase) return;
+    signingIn = true;
+    setError(authView);
+    renderAuth();
     try {
         await firebase.signIn();
     } catch (error) {
-        if (error.code !== 'auth/popup-closed-by-user') setError(signInDialog, loginMessage(error));
+        if (!account && error.code !== 'auth/popup-closed-by-user') setError(authView, loginMessage(error));
     } finally {
-        googleButton.disabled = false;
+        signingIn = false;
+        renderAuth();
     }
 });
 
@@ -345,13 +359,9 @@ document.querySelectorAll('[data-close]').forEach((button) => {
     button.addEventListener('click', () => button.closest('dialog').close());
 });
 
-function connectionChanged() {
-    render();
-    if (signInDialog.open) openSignIn();
-}
-
-window.addEventListener('online', connectionChanged);
-window.addEventListener('offline', connectionChanged);
+window.addEventListener('online', render);
+window.addEventListener('offline', render);
+setupTheme();
 setupPwa();
 render();
 if (configured) {
@@ -359,11 +369,9 @@ if (configured) {
         .then(async ({connectFirebase}) => {
             firebase = await connectFirebase(config);
             firebase.onAccount(accountChanged);
-            if (signInDialog.open) openSignIn();
         })
         .catch(() => {
-            phase = 'sample';
-            notice = '目前無法初始化 Google 登入。';
+            authState = 'error';
             render();
             sharing.syncInvite();
         });

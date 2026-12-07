@@ -104,12 +104,12 @@ export function setupSharing({account, service, canManage, askToSignIn, setError
         const user = account();
         receiving = undefined;
         accept.hidden = true;
-        if (!id) return receive.close();
         if (!user) {
             receive.close();
-            askToSignIn();
+            askToSignIn(Boolean(id));
             return;
         }
+        if (!id) return receive.close();
         const description = byId('receive-description');
         description.textContent = '正在確認邀請…';
         setError(receive);
@@ -159,6 +159,19 @@ export function setupSharing({account, service, canManage, askToSignIn, setError
         }
     });
 
+    function reset() {
+        request += 1;
+        selected = undefined;
+        receiving = undefined;
+        manage.close();
+        receive.close();
+        bind.reset();
+        inviteUrl.value = '';
+        accept.hidden = true;
+        for (const id of ['bind-description', 'sharing-description', 'receive-description']) byId(id).textContent = '';
+        for (const element of [bind, shareStatus, receive]) setError(element);
+    }
+
     window.addEventListener('hashchange', syncInvite);
-    return {show, syncInvite, close: () => manage.close()};
+    return {show, syncInvite, reset};
 }

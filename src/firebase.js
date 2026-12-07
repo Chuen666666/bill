@@ -1,5 +1,14 @@
 import {initializeApp} from 'firebase/app';
-import {getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut} from 'firebase/auth';
+import {
+    browserLocalPersistence,
+    browserPopupRedirectResolver,
+    GoogleAuthProvider,
+    indexedDBLocalPersistence,
+    initializeAuth,
+    onAuthStateChanged,
+    signInWithPopup,
+    signOut
+} from 'firebase/auth';
 import {googleEmail, makeKey, personKey, personName, validAmount} from './ledger.js';
 
 export async function connectFirebase(config) {
@@ -15,7 +24,10 @@ export async function connectFirebase(config) {
         where
     } = await import('firebase/firestore');
     const app = initializeApp(config);
-    const auth = getAuth(app);
+    const auth = initializeAuth(app, {
+        persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+        popupRedirectResolver: browserPopupRedirectResolver
+    });
     const db = getFirestore(app);
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({prompt: 'select_account'});

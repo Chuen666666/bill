@@ -18,7 +18,11 @@ npm ci
 npm run dev
 ```
 
-開啟終端顯示的本機網址。尚未設定 Firebase 時，頁面會顯示範例資料。正式帳本需要 Google 登入，每個帳號各有一份帳本。
+開啟終端顯示的本機網址。完成 Firebase 設定後，可用 Google 登入查看帳本。未登入時只顯示登入入口。
+
+登入狀態保留在目前的瀏覽器或 PWA，關閉再開仍可使用。手動登出、清除網站資料或 Firebase 要求重新驗證時，需要再次登入。[Firebase 登入狀態說明](https://firebase.google.com/docs/auth/web/auth-state-persistence)
+
+登入後可用頁首的外觀選單切換淺色、深色或跟隨系統。外觀設定會記在目前的裝置。
 
 ## 安裝帳本
 

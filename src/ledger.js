@@ -1,12 +1,6 @@
 export const maximumAmount = 99_999_999;
 export const number = new Intl.NumberFormat('zh-TW');
 
-export const samples = [
-    {id: 'sample-lin', person: '林怡君', amount: 4160},
-    {id: 'sample-chen', person: '陳柏宇', amount: 2450},
-    {id: 'sample-wang', person: '王小晴', amount: 1280}
-];
-
 export function personName(value) {
     return value.trim().replace(/\s+/gu, ' ');
 }
