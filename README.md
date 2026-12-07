@@ -1,0 +1,50 @@
+# 欠款帳本
+
+一頁式的繁體中文欠款帳本。輸入人名和金額，同名的金額會合併，並加到總欠款。帳本顯示每人的目前欠款。填錯時可修正金額，將金額改為 0 即可移除該人物。金額使用新台幣整數。
+
+## 本機開發
+
+需要 Node.js 22.12 以上、npm 和 Git。
+
+```sh
+npm ci
+npm run dev
+```
+
+開啟終端顯示的本機網址。尚未設定 Firebase 時，頁面會顯示範例資料。正式帳本需要 Google 登入，每個帳號各有一份帳本。
+
+## 設定 Firebase
+
+1. 建立 Firebase 專案並註冊 Web App。啟用 Authentication 的 Google 登入方式和 Cloud Firestore。
+2. 將 `.env.example` 複製成 `.env.local`，填入 Firebase Web App 的 `apiKey`、`authDomain`、`projectId` 與 `appId`。完成後重新啟動開發伺服器。
+3. 到 Authentication 的授權網域加入 `localhost` 和 `bill.chuen666666.com`。
+4. 在 Firestore 的 Rules 頁面發佈本專案的 `firestore.rules`，或由已登入 Firebase CLI 的開發者執行 `firebase deploy --only firestore:rules --project PROJECT_ID`。
+
+Firebase Web 設定位於瀏覽器端。帳本的資料存取由 Firebase Authentication 與 Firestore 規則控管。Google 登入走 Firebase 提供的彈出式登入視窗。[Google 登入文件](https://firebase.google.com/docs/auth/web/google-signin) · [Firestore 規則文件](https://firebase.google.com/docs/firestore/security/get-started)
+
+## Git 與推送前檢查
+
+```sh
+git config core.hooksPath .githooks
+npm run format
+npm run check
+npm run build
+```
+
+推送前的 Git hook 會對要推送的提交執行 lint、格式及 LF 檢查。檢查程式讀取 VS Code 的使用者 `settings.json`，使用已安裝的 Prettier 擴充套件格式化 HTML、JavaScript 和 JSON，依相同的使用者設定執行 Markdown lint、CSS 格式和診斷，以及 JSONC 格式。JavaScript 也會執行語法檢查。非預設安裝或使用特定 Profile 時，可用 `VSCODE_USER_SETTINGS` 與 `VSCODE_EXTENSIONS_DIR` 指定位置。
+
+建立 GitHub 倉庫後，加入遠端並推送本機 `main`。
+
+```sh
+git remote add origin REPOSITORY_URL
+git push -u origin main
+```
+
+## Cloudflare 部署
+
+1. 在 Cloudflare Workers Builds 連結 GitHub 倉庫，指定 `main` 為正式分支。
+2. 將 `.env.example` 中的四個變數填到 Cloudflare 的建置環境。
+3. 建置指令設為 `npm run build`。部署指令用 `npx wrangler deploy`。Wrangler 設定會發布 `dist/` 的靜態檔案並掛上 `bill.chuen666666.com`。
+4. 確認 `chuen666666.com` 位於部署使用的 Cloudflare 帳號中。部署完成後，以正式網域驗證 Google 登入與新增金額。
+
+[Workers Builds 設定](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/) · [Cloudflare 靜態資產](https://developers.cloudflare.com/workers/static-assets/)

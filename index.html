@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="theme-color" content="#faf8ff" />
+        <meta name="description" content="記下每個人欠多少錢，自動加總所有欠款。" />
+        <title>欠款帳本</title>
+    </head>
+    <body>
+        <header class="topbar">
+            <div class="frame topbar-inner">
+                <div class="brand">
+                    <span class="brand-mark"><i data-lucide="wallet"></i></span> 欠款帳本
+                </div>
+                <div class="account">
+                    <span id="account-name" class="account-name" hidden></span>
+                    <button class="button secondary" id="account-button" type="button">
+                        <i data-lucide="log-in"></i><span id="account-label">使用 Google 登入</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+        <main class="frame">
+            <div class="page-heading">
+                <div>
+                    <h1>欠款總覽</h1>
+                    <p>同名對象的金額會自動累加。</p>
+                </div>
+                <span class="badge" id="sample-badge">範例資料</span>
+            </div>
+            <div class="notice" id="data-notice" role="status" hidden></div>
+            <div class="summary-grid">
+                <section class="balance-card" aria-labelledby="balance-label">
+                    <div class="balance-art" aria-hidden="true">
+                        <div class="art-orbit outer"></div>
+                        <div class="art-orbit inner"></div>
+                        <div class="art-card back"></div>
+                        <div class="art-card front"><i data-lucide="wallet"></i><span></span></div>
+                    </div>
+                    <div class="balance-content">
+                        <h2 id="balance-label"><i data-lucide="wallet"></i> 目前總欠款</h2>
+                        <p class="balance-number"><span class="currency">NT$</span> <span id="total">0</span></p>
+                        <p class="people-count">
+                            <i data-lucide="users"></i> <span id="people-count">0 位欠款對象</span>
+                        </p>
+                    </div>
+                </section>
+                <section class="panel input-card" aria-labelledby="form-title">
+                    <div class="section-title">
+                        <span class="section-icon"><i data-lucide="plus"></i></span>
+                        <h2 id="form-title">新增金額</h2>
+                    </div>
+                    <form id="add-form">
+                        <label for="person">欠款對象</label>
+                        <input
+                            id="person"
+                            name="person"
+                            type="text"
+                            list="people"
+                            autocomplete="off"
+                            maxlength="40"
+                            placeholder="輸入人名"
+                            required
+                        />
+                        <datalist id="people"></datalist>
+                        <label for="amount">金額</label>
+                        <div class="amount-field">
+                            <span aria-hidden="true">NT$</span
+                            ><input
+                                id="amount"
+                                name="amount"
+                                type="number"
+                                min="1"
+                                max="99999999"
+                                step="1"
+                                inputmode="numeric"
+                                placeholder="0"
+                                required
+                            />
+                        </div>
+                        <p class="form-error" role="alert" hidden></p>
+                        <button class="button primary" type="submit"><i data-lucide="plus"></i> 加入欠款</button>
+                    </form>
+                </section>
+            </div>
+            <section class="panel people-card" aria-labelledby="people-title">
+                <div class="people-heading">
+                    <div class="section-title">
+                        <span class="section-icon"><i data-lucide="users"></i></span>
+                        <h2 id="people-title">欠款對象</h2>
+                    </div>
+                    <span class="list-count" id="list-count"></span>
+                </div>
+                <div class="list-header" id="list-header"><span>對象</span><span>欠款金額</span></div>
+                <ul id="person-list" class="person-list" aria-label="各人的欠款"></ul>
+                <p class="empty" id="empty" hidden>目前沒有欠款。輸入人名與金額即可新增。</p>
+            </section>
+        </main>
+        <dialog id="sign-in" aria-labelledby="sign-in-title">
+            <div class="dialog-header">
+                <h2 id="sign-in-title">登入我的帳本</h2>
+                <button class="icon-button" data-close type="button" aria-label="關閉"><i data-lucide="x"></i></button>
+            </div>
+            <p id="sign-in-description">使用 Google 登入後即可儲存自己的欠款。</p>
+            <p class="form-error" role="alert" hidden></p>
+            <div class="dialog-actions">
+                <button class="button secondary" data-close type="button">關閉</button
+                ><button class="button primary" id="google-button" type="button">使用 Google 登入</button>
+            </div>
+        </dialog>
+        <dialog id="edit" aria-labelledby="edit-title">
+            <form id="edit-form">
+                <div class="dialog-header">
+                    <h2 id="edit-title">修正欠款金額</h2>
+                    <button class="icon-button" data-close type="button" aria-label="關閉">
+                        <i data-lucide="x"></i>
+                    </button>
+                </div>
+                <p id="edit-person"></p>
+                <label for="new-amount">修正後的欠款金額（NT$）</label>
+                <input
+                    id="new-amount"
+                    name="amount"
+                    type="number"
+                    min="0"
+                    max="99999999"
+                    step="1"
+                    inputmode="numeric"
+                    required
+                />
+                <p class="field-hint">金額設為 0 時，這位對象會從帳本移除。</p>
+                <p class="form-error" role="alert" hidden></p>
+                <div class="dialog-actions">
+                    <button class="button secondary" data-close type="button">取消</button
+                    ><button class="button primary" type="submit">儲存金額</button>
+                </div>
+            </form>
+        </dialog>
+        <div class="toast" id="toast" role="status" hidden></div>
+        <script type="module" src="/src/app.js"></script>
+    </body>
+</html>

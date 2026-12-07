@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+    case "$local_ref" in
+        '(delete)') continue ;;
+    esac
+    npm run check -- --ref "$(git rev-parse "$local_sha^{commit}")" </dev/null
+done
