@@ -20,7 +20,12 @@ export async function connectFirebase(config) {
         watch: (uid, callback, onError) =>
             onSnapshot(
                 people(uid),
-                (snapshot) => callback(snapshot.docs.map((item) => ({...item.data(), id: item.id}))),
+                {includeMetadataChanges: true},
+                (snapshot) =>
+                    callback(
+                        snapshot.docs.map((item) => ({...item.data(), id: item.id})),
+                        snapshot.metadata.fromCache
+                    ),
                 onError
             ),
         async addAmount(uid, person, increment) {

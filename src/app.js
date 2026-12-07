@@ -1,5 +1,6 @@
-import {createIcons, LogIn, PenLine, Plus, Users, Wallet, X} from 'lucide';
+import {createIcons, Download, LogIn, PenLine, Plus, Users, Wallet, X} from 'lucide';
 import {number, personName, samples, sortPeople, validAmount} from './ledger.js';
+import {setupPwa} from './pwa.js';
 import './styles.css';
 
 const config = {
@@ -17,7 +18,7 @@ const signInDialog = byId('sign-in');
 const accountButton = byId('account-button');
 const googleButton = byId('google-button');
 const personList = byId('person-list');
-const icons = () => createIcons({icons: {LogIn, PenLine, Plus, Users, Wallet, X}});
+const icons = () => createIcons({icons: {Download, LogIn, PenLine, Plus, Users, Wallet, X}});
 
 let firebase;
 let account;
@@ -25,6 +26,7 @@ let unsubscribe;
 let people = samples;
 let phase = configured ? 'connecting' : 'sample';
 let notice = '';
+let snapshotFromCache = false;
 let editing;
 let toastTimer;
 
@@ -56,12 +58,23 @@ function rowFor(entry, index) {
         const button = document.createElement('button');
         button.className = 'icon-button edit-button';
         button.type = 'button';
+        button.disabled = !navigator.onLine || snapshotFromCache;
         button.setAttribute('aria-label', '修正 ' + entry.person + ' 的金額');
         button.innerHTML = '<i data-lucide="pen-line"></i>';
         button.addEventListener('click', () => openEditor(entry));
         row.append(button);
     }
     return row;
+}
+
+function statusMessage() {
+    if (!navigator.onLine) {
+        if (!account) return '目前離線。恢復連線後即可使用 Google 登入。';
+        if (phase === 'ready') return '目前離線，顯示本次已載入的帳本。恢復連線後即可儲存。';
+        return '目前離線。恢復連線後即可載入你的帳本。';
+    }
+    if (snapshotFromCache) return '正在重新連線，暫時顯示本次已載入的帳本。';
+    return notice;
 }
 
 function render() {
@@ -74,8 +87,9 @@ function render() {
     byId('sample-badge').hidden = phase !== 'sample';
     byId('list-header').hidden = !sorted.length || waiting;
     byId('empty').hidden = Boolean(sorted.length) || waiting;
-    byId('data-notice').textContent = notice;
-    byId('data-notice').hidden = !notice;
+    const message = statusMessage();
+    byId('data-notice').textContent = message;
+    byId('data-notice').hidden = !message;
     byId('account-name').textContent = account?.displayName || account?.email || '';
     byId('account-name').hidden = !account;
     byId('account-label').textContent = account ? '登出' : '使用 Google 登入';
@@ -89,7 +103,10 @@ function render() {
 function openSignIn() {
     setError(signInDialog);
     if (!signInDialog.open) signInDialog.showModal();
-    if (firebase) {
+    if (!navigator.onLine) {
+        googleButton.hidden = true;
+        byId('sign-in-description').textContent = '恢復連線後即可使用 Google 登入。';
+    } else if (firebase) {
         googleButton.hidden = false;
         byId('sign-in-description').textContent = '使用 Google 登入後即可儲存自己的欠款。';
     } else {
@@ -118,6 +135,7 @@ function accountChanged(user) {
         byId('toast').hidden = true;
     }
     account = user;
+    snapshotFromCache = false;
     if (!user) {
         people = samples;
         phase = 'sample';
@@ -132,15 +150,17 @@ function accountChanged(user) {
     render();
     unsubscribe = firebase.watch(
         user.uid,
-        (entries) => {
-            if (account?.uid !== user.uid) return;
+        (entries, fromCache) => {
+            if (account?.uid !== user.uid || (fromCache && phase !== 'ready')) return;
             people = entries;
+            snapshotFromCache = fromCache;
             phase = 'ready';
             notice = '';
             render();
         },
         () => {
             if (account?.uid !== user.uid) return;
+            snapshotFromCache = false;
             phase = 'error';
             notice = '目前無法讀取帳本，請確認連線或重新載入。';
             render();
@@ -173,6 +193,10 @@ addForm.addEventListener('submit', async (event) => {
         openSignIn();
         return;
     }
+    if (!navigator.onLine || snapshotFromCache) {
+        setError(addForm, '恢復連線後即可儲存欠款。');
+        return;
+    }
     if (phase !== 'ready') {
         setError(addForm, '帳本載入後即可加入欠款。');
         return;
@@ -199,6 +223,10 @@ editForm.addEventListener('submit', async (event) => {
     setError(editForm);
     const amount = byId('new-amount').valueAsNumber;
     if (!account || !editing || !validAmount(amount, 0)) return;
+    if (!navigator.onLine || snapshotFromCache) {
+        setError(editForm, '恢復連線後即可儲存欠款。');
+        return;
+    }
     const button = event.submitter;
     if (button.disabled) return;
     button.disabled = true;
@@ -246,6 +274,14 @@ document.querySelectorAll('[data-close]').forEach((button) => {
     button.addEventListener('click', () => button.closest('dialog').close());
 });
 
+function connectionChanged() {
+    render();
+    if (signInDialog.open) openSignIn();
+}
+
+window.addEventListener('online', connectionChanged);
+window.addEventListener('offline', connectionChanged);
+setupPwa();
 render();
 if (configured) {
     import('./firebase.js')

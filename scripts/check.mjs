@@ -77,7 +77,8 @@ const sourceLanguages = {
     '.html': 'html',
     '.js': 'javascript',
     '.mjs': 'javascript',
-    '.json': 'json'
+    '.json': 'json',
+    '.webmanifest': 'json'
 };
 let issues = 0;
 
@@ -143,7 +144,9 @@ async function formatFile(path, text) {
         if (result.error) throw result.error;
         if (result.status !== 0) report(path, result.stderr.trim());
     }
-    return prettier.format(text, {...settingGroup(settings, language, 'prettier.'), filepath: path, endOfLine: 'lf'});
+    const options = {...settingGroup(settings, language, 'prettier.'), filepath: path, endOfLine: 'lf'};
+    if (ext === '.webmanifest') options.parser = 'json';
+    return prettier.format(text, options);
 }
 
 for (const path of paths) {

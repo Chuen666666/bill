@@ -13,6 +13,14 @@ npm run dev
 
 開啟終端顯示的本機網址。尚未設定 Firebase 時，頁面會顯示範例資料。正式帳本需要 Google 登入，每個帳號各有一份帳本。
 
+## 安裝帳本
+
+- Android、Chrome 或 Edge 顯示「安裝帳本」時，可以從頁面或瀏覽器選單安裝。
+- iPhone 或 iPad 可在 Safari 的分享選單選擇「加入主畫面」。若有「開啟為網頁 App」選項，請將它開啟。[Apple 安裝說明](https://support.apple.com/guide/iphone/iphea86e5236/ios)
+- 網站連線開啟一次後，可以離線開啟介面。帳本頁面維持開啟時，可查看本次已載入的資料。載入私人帳款、Google 登入和儲存仍需連線。
+
+本機驗證安裝或離線功能時，執行 `npm run build` 後再執行 `npm run preview`。
+
 ## 設定 Firebase
 
 1. 建立 Firebase 專案並註冊 Web App。啟用 Authentication 的 Google 登入方式和 Cloud Firestore。
