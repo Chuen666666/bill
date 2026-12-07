@@ -10,7 +10,7 @@ import {
     signOut,
     updateProfile
 } from 'firebase/auth';
-import {googleEmail, makeKey, personKey, personName, validAmount} from './ledger.js';
+import {googleEmail, makeKey, personKey, personName, relativeAmount, sumAmounts, validAmount} from './ledger.js';
 
 export async function connectFirebase(config) {
     const {
@@ -78,33 +78,25 @@ export async function connectFirebase(config) {
         };
     }
 
-    async function addAmount(uid, person, increment) {
+    async function createPerson(uid, person) {
         const name = personName(person);
-        if (!name || name.length > 40 || !validAmount(increment)) throw new Error('invalid-entry');
+        if (!name || name.length > 40) throw new Error('invalid-entry');
         const reference = doc(people(uid), await personKey(name));
         return runTransaction(db, async (transaction) => {
-            const current = (await transaction.get(reference)).data();
-            const amount = (current?.amount ?? 0) + increment;
-            if (!validAmount(amount)) throw new Error('amount-limit');
-            transaction.set(reference, {person: current?.person ?? name, amount});
+            if ((await transaction.get(reference)).exists()) throw new Error('person-exists');
+            transaction.set(reference, {person: name, amount: 0});
+            return reference.id;
         });
     }
 
-    async function shareAmount(account, {person, email, amount: increment, entry}) {
+    async function invitePerson(account, {person, email, entry}) {
         const ownerUid = account.uid;
         const ownerEmail = googleEmail(account.email ?? '');
         const targetEmail = googleEmail(email);
         const ownerName = personName(account.displayName || ownerEmail).slice(0, 100);
         const name = personName(entry?.person ?? person);
         if (targetEmail === ownerEmail) throw new Error('invite-self');
-        if (
-            !ownerEmail ||
-            !targetEmail ||
-            targetEmail.length > 254 ||
-            !name ||
-            name.length > 40 ||
-            (!entry && !validAmount(increment))
-        )
+        if (!ownerEmail || !targetEmail || targetEmail.length > 254 || !name || name.length > 40)
             throw new Error('invalid-entry');
         const binding = doc(bindings(ownerUid), await makeKey(targetEmail));
         const virtual = entry ? doc(people(ownerUid), entry.id) : null;
@@ -117,7 +109,8 @@ export async function connectFirebase(config) {
             const reference = mapping ? doc(shares, mapping.shareId) : doc(shares);
             const current = mapping ? (await transaction.get(reference)).data() : undefined;
             if (mapping && (!current || current.targetEmail !== targetEmail)) throw new Error('share-missing');
-            const amount = (current?.amount ?? 0) + (original?.amount ?? increment);
+            if (current && !original) throw new Error('person-exists');
+            const amount = sumAmounts([current?.amount ?? 0, original?.amount ?? 0]);
             if (!validAmount(amount)) throw new Error('amount-limit');
             const identity = {ownerUid, ownerName, ownerEmail, targetEmail};
             const record = current
@@ -135,15 +128,48 @@ export async function connectFirebase(config) {
         });
     }
 
+    function adjustAmount(uid, entry, increment) {
+        if (!validAmount(increment, {allowZero: false})) throw new Error('invalid-entry');
+        const reference = doc(entry.kind === 'shared' ? shares : people(uid), entry.id);
+        return runTransaction(db, async (transaction) => {
+            const snapshot = await transaction.get(reference);
+            if (!snapshot.exists()) throw new Error('amount-changed');
+            const amount = sumAmounts([snapshot.data().amount, relativeAmount(entry, uid, increment)]);
+            if (!validAmount(amount)) throw new Error('amount-limit');
+            transaction.update(reference, {amount});
+        });
+    }
+
     function correctAmount(uid, entry, amount) {
-        if (!validAmount(amount, 0)) throw new Error('invalid-entry');
+        if (!validAmount(amount)) throw new Error('invalid-entry');
         const shared = entry.kind === 'shared';
         const reference = doc(shared ? shares : people(uid), entry.id);
         return runTransaction(db, async (transaction) => {
             const snapshot = await transaction.get(reference);
             if (!snapshot.exists() || snapshot.data().amount !== entry.amount) throw new Error('amount-changed');
-            if (amount === 0 && !shared) transaction.delete(reference);
-            else transaction.update(reference, {amount});
+            transaction.update(reference, {amount: relativeAmount(entry, uid, amount)});
+        });
+    }
+
+    async function changeRecipient(uid, entry, email) {
+        const targetEmail = googleEmail(email);
+        if (!targetEmail || targetEmail.length > 254) throw new Error('invalid-entry');
+        if (targetEmail === entry.ownerEmail) throw new Error('invite-self');
+        if (targetEmail === entry.targetEmail) throw new Error('same-recipient');
+        const previousBinding = doc(bindings(uid), await makeKey(entry.targetEmail));
+        const nextBinding = doc(bindings(uid), await makeKey(targetEmail));
+        const reference = doc(shares, entry.id);
+        return runTransaction(db, async (transaction) => {
+            const current = (await transaction.get(reference)).data();
+            if (!current || current.ownerUid !== uid) throw new Error('share-missing');
+            if (current.targetEmail !== entry.targetEmail) throw new Error('recipient-changed');
+            if ((await transaction.get(nextBinding)).exists()) throw new Error('person-exists');
+            const membership = {targetEmail, members: [uid]};
+            transaction.update(reference, membership);
+            transaction.update(invitation(entry.id), {targetEmail, acceptedBy: ''});
+            transaction.delete(previousBinding);
+            transaction.set(nextBinding, {shareId: entry.id});
+            return {...current, ...membership, id: entry.id, kind: 'shared'};
         });
     }
 
@@ -154,10 +180,11 @@ export async function connectFirebase(config) {
         return runTransaction(db, async (transaction) => {
             const current = (await transaction.get(reference)).data();
             if (!current || current.ownerUid !== uid) throw new Error('share-missing');
+            if (current.targetEmail !== entry.targetEmail) throw new Error('recipient-changed');
             const privateEntry = (await transaction.get(virtual)).data();
-            const amount = (privateEntry?.amount ?? 0) + current.amount;
-            if (!validAmount(amount, 0)) throw new Error('amount-limit');
-            if (amount) transaction.set(virtual, {person: privateEntry?.person ?? current.person, amount});
+            const amount = sumAmounts([privateEntry?.amount ?? 0, current.amount]);
+            if (!validAmount(amount)) throw new Error('amount-limit');
+            transaction.set(virtual, {person: privateEntry?.person ?? current.person, amount});
             transaction.delete(reference);
             transaction.delete(invitation(entry.id));
             transaction.delete(binding);
@@ -189,9 +216,11 @@ export async function connectFirebase(config) {
         signOut: () => signOut(auth),
         updateNickname: (user, displayName) => updateProfile(user, {displayName}),
         watch,
-        addAmount,
+        createPerson,
+        invitePerson,
+        adjustAmount,
         correctAmount,
-        shareAmount,
+        changeRecipient,
         unlink,
         getInvite,
         acceptInvite
