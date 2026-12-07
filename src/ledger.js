@@ -12,9 +12,16 @@ export function personName(value) {
 }
 
 export async function personKey(name) {
-    const normalized = personName(name.normalize('NFKC')).toLowerCase();
-    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normalized));
+    return makeKey(personName(name.normalize('NFKC')).toLowerCase());
+}
+
+export async function makeKey(value) {
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
     return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export function googleEmail(value) {
+    return value.trim().toLowerCase();
 }
 
 export function sortPeople(people) {

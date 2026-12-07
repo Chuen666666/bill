@@ -2,10 +2,28 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isGoogleAccount(uid) {
+    function signedInWithGoogle() {
       return request.auth != null
-        && request.auth.uid == uid
         && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    function isGoogleAccount(uid) {
+      return signedInWithGoogle() && request.auth.uid == uid;
+    }
+
+    function usesEmail(email) {
+      return signedInWithGoogle()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == email;
+    }
+
+    function validAmount(amount) {
+      return amount is int && amount >= 0 && amount <= 99999999;
+    }
+
+    function validName(name) {
+      return name is string && name.size() > 0 && name.size() <= 40;
     }
 
     function validPerson(id) {
@@ -13,8 +31,46 @@ service cloud.firestore {
       return id.matches('[0-9a-f]{64}')
         && entry.keys().hasAll(['person', 'amount'])
         && entry.keys().hasOnly(['person', 'amount'])
-        && entry.person is string && entry.person.size() > 0 && entry.person.size() <= 40
-        && entry.amount is int && entry.amount > 0 && entry.amount <= 99999999;
+        && validName(entry.person) && validAmount(entry.amount) && entry.amount > 0;
+    }
+
+    function validInvitation(id) {
+      let invite = request.resource.data;
+      let fields = ['ownerUid', 'ownerName', 'ownerEmail', 'targetEmail', 'acceptedBy'];
+      return id.matches('[A-Za-z0-9]{20}') && invite.keys().hasAll(fields) && invite.keys().hasOnly(fields)
+        && isGoogleAccount(invite.ownerUid) && usesEmail(invite.ownerEmail)
+        && invite.ownerName is string && invite.ownerName.size() > 0 && invite.ownerName.size() <= 100
+        && invite.targetEmail is string && invite.targetEmail.size() <= 254
+        && invite.targetEmail.matches('[^@ ]+@[^@ ]+')
+        && invite.targetEmail == invite.targetEmail.lower() && invite.targetEmail != invite.ownerEmail
+        && invite.acceptedBy == '';
+    }
+
+    function validShare(id) {
+      let entry = request.resource.data;
+      let invite = getAfter(/databases/$(database)/documents/shareInvitations/$(id)).data;
+      let fields = ['ownerUid', 'ownerName', 'ownerEmail', 'targetEmail', 'members', 'person', 'amount'];
+      return entry.keys().hasAll(fields) && entry.keys().hasOnly(fields)
+        && isGoogleAccount(entry.ownerUid)
+        && entry.ownerUid == invite.ownerUid && entry.ownerName == invite.ownerName
+        && entry.ownerEmail == invite.ownerEmail && entry.targetEmail == invite.targetEmail
+        && entry.members == [entry.ownerUid] && invite.acceptedBy == ''
+        && validName(entry.person) && validAmount(entry.amount) && entry.amount > 0;
+    }
+
+    function memberOfShare() {
+      return signedInWithGoogle() && request.auth.uid in resource.data.members;
+    }
+
+    function acceptsShare(id) {
+      let entry = resource.data;
+      let invite = get(/databases/$(database)/documents/shareInvitations/$(id)).data;
+      return usesEmail(entry.targetEmail) && request.auth.uid != entry.ownerUid
+        && entry.members == [entry.ownerUid] && invite.acceptedBy == ''
+        && invite.ownerUid == entry.ownerUid && invite.targetEmail == entry.targetEmail
+        && request.resource.data.diff(entry).affectedKeys().hasOnly(['members'])
+        && request.resource.data.members == [entry.ownerUid, request.auth.uid]
+        && getAfter(/databases/$(database)/documents/shareInvitations/$(id)).data.acceptedBy == request.auth.uid;
     }
 
     match /users/{uid}/people/{id} {
@@ -22,6 +78,39 @@ service cloud.firestore {
       allow create: if isGoogleAccount(uid) && validPerson(id);
       allow update: if isGoogleAccount(uid)
         && validPerson(id) && request.resource.data.person == resource.data.person;
+    }
+
+    match /users/{uid}/sharedPeople/{id} {
+      allow read, delete: if isGoogleAccount(uid);
+      allow create, update: if isGoogleAccount(uid) && id.matches('[0-9a-f]{64}')
+        && request.resource.data.keys().hasOnly(['shareId'])
+        && request.resource.data.shareId is string
+        && request.resource.data.shareId.matches('[A-Za-z0-9]{20}')
+        && getAfter(/databases/$(database)/documents/sharedDebts/$(request.resource.data.shareId)).data.ownerUid == uid;
+    }
+
+    match /shareInvitations/{id} {
+      allow get: if isGoogleAccount(resource.data.ownerUid)
+        || (usesEmail(resource.data.targetEmail)
+          && (resource.data.acceptedBy == '' || resource.data.acceptedBy == request.auth.uid));
+      allow create: if validInvitation(id);
+      allow update: if usesEmail(resource.data.targetEmail) && request.auth.uid != resource.data.ownerUid
+        && (resource.data.acceptedBy == '' || resource.data.acceptedBy == request.auth.uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acceptedBy'])
+        && request.resource.data.acceptedBy == request.auth.uid
+        && getAfter(/databases/$(database)/documents/sharedDebts/$(id)).data.members
+          == [resource.data.ownerUid, request.auth.uid];
+      allow delete: if isGoogleAccount(resource.data.ownerUid);
+    }
+
+    match /sharedDebts/{id} {
+      allow read: if memberOfShare();
+      allow create: if validShare(id);
+      allow update: if (memberOfShare()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['amount'])
+          && validAmount(request.resource.data.amount))
+        || acceptsShare(id);
+      allow delete: if isGoogleAccount(resource.data.ownerUid);
     }
   }
 }

@@ -446,6 +446,66 @@ input::placeholder {
   padding-left: 47px;
 }
 
+.entry-kind {
+  min-inline-size: 0;
+  margin: 0 0 4px;
+  padding: 0;
+  border: 0;
+}
+
+.entry-kind legend {
+  margin-bottom: 5px;
+  padding: 0;
+  color: #453652;
+  font-size: .875rem;
+  font-weight: 730;
+}
+
+.segments {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  background: #f4effa;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.segments label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 3px 5px;
+  border-radius: 7px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.segments input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  clip-path: inset(50%);
+}
+
+.segments label:has(input:checked) {
+  color: #56379b;
+  background: #fff;
+  box-shadow: 0 1px 4px #2c1e471e;
+}
+
+.segments label:has(input:focus-visible) {
+  outline: 2px solid #8058dd;
+}
+
+.google-fields {
+  display: grid;
+  gap: 6px;
+}
+
 #add-form .primary {
   width: 100%;
   margin-top: 8px;
@@ -515,6 +575,24 @@ input::placeholder {
   align-items: center;
   gap: 11px;
   min-width: 0;
+}
+
+.person-info {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  gap: 3px;
+  padding-block: 8px;
+}
+
+.entry-kind-label {
+  color: var(--muted);
+  font-size: .8125rem;
+}
+
+.shared-label {
+  color: #6040a4;
+  font-weight: 700;
 }
 
 .avatar {
@@ -621,6 +699,7 @@ dialog p {
   margin-block: 10px;
   color: var(--muted);
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 dialog .form-error {

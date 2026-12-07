@@ -28,7 +28,7 @@
             <div class="page-heading">
                 <div>
                     <h1>欠款總覽</h1>
-                    <p>同名對象的金額會自動累加。</p>
+                    <p>記下私人欠款，或邀請對方一起更新。</p>
                 </div>
                 <div class="heading-actions">
                     <span class="badge" id="sample-badge">範例資料</span>
@@ -60,6 +60,13 @@
                         <h2 id="form-title">新增金額</h2>
                     </div>
                     <form id="add-form">
+                        <fieldset class="entry-kind">
+                            <legend>人物類型</legend>
+                            <div class="segments">
+                                <label><input type="radio" name="kind" value="virtual" checked /> 虛擬人物</label>
+                                <label><input type="radio" name="kind" value="shared" /> 綁定 Google</label>
+                            </div>
+                        </fieldset>
                         <label for="person">欠款對象</label>
                         <input
                             id="person"
@@ -72,6 +79,19 @@
                             required
                         />
                         <datalist id="people"></datalist>
+                        <div class="google-fields" id="google-fields" hidden>
+                            <label for="target-email">對方的 Google 信箱</label>
+                            <input
+                                id="target-email"
+                                name="email"
+                                type="email"
+                                maxlength="254"
+                                list="shared-emails"
+                                autocomplete="off"
+                                placeholder="name@example.com"
+                            />
+                            <datalist id="shared-emails"></datalist>
+                        </div>
                         <label for="amount">金額</label>
                         <div class="amount-field">
                             <span aria-hidden="true">NT$</span
@@ -103,6 +123,16 @@
                 <div class="list-header" id="list-header"><span>對象</span><span>欠款金額</span></div>
                 <ul id="person-list" class="person-list" aria-label="各人的欠款"></ul>
                 <p class="empty" id="empty" hidden>目前沒有欠款。輸入人名與金額即可新增。</p>
+            </section>
+            <section class="panel people-card" id="incoming-card" aria-labelledby="incoming-title" hidden>
+                <div class="people-heading">
+                    <div class="section-title">
+                        <span class="section-icon"><i data-lucide="users"></i></span>
+                        <h2 id="incoming-title">對方欠我</h2>
+                    </div>
+                </div>
+                <div class="list-header editable"><span>對象</span><span>欠款金額</span></div>
+                <ul id="incoming-list" class="person-list editable" aria-label="對方欠我的金額"></ul>
             </section>
         </main>
         <dialog id="install-help" aria-labelledby="install-title">
@@ -146,13 +176,56 @@
                     inputmode="numeric"
                     required
                 />
-                <p class="field-hint">金額設為 0 時，這位對象會從帳本移除。</p>
+                <p class="field-hint" id="edit-hint">金額設為 0 時，這位對象會從帳本移除。</p>
                 <p class="form-error" role="alert" hidden></p>
                 <div class="dialog-actions">
-                    <button class="button secondary" data-close type="button">取消</button
-                    ><button class="button primary" type="submit">儲存金額</button>
+                    <button class="button secondary" id="edit-sharing" type="button" hidden>綁定 Google 帳號</button>
+                    <button class="button primary" type="submit">儲存金額</button>
                 </div>
             </form>
+        </dialog>
+        <dialog id="sharing" aria-labelledby="sharing-title">
+            <div class="dialog-header">
+                <h2 id="sharing-title">綁定 Google 帳號</h2>
+                <button class="icon-button" data-close type="button" aria-label="關閉"><i data-lucide="x"></i></button>
+            </div>
+            <form id="bind-form" hidden>
+                <p id="bind-description"></p>
+                <label for="bind-email">對方的 Google 信箱</label>
+                <input
+                    id="bind-email"
+                    name="email"
+                    type="email"
+                    maxlength="254"
+                    placeholder="name@example.com"
+                    required
+                />
+                <p class="form-error" role="alert" hidden></p>
+                <div class="dialog-actions"><button class="button primary" type="submit">建立邀請</button></div>
+            </form>
+            <section id="sharing-status" hidden>
+                <p id="sharing-description"></p>
+                <div id="sharing-url">
+                    <label for="invite-url">邀請連結</label>
+                    <input id="invite-url" type="url" readonly />
+                </div>
+                <p class="form-error" role="alert" hidden></p>
+                <div class="dialog-actions">
+                    <button class="button secondary" id="unlink-button" type="button">取消邀請</button>
+                    <button class="button primary" id="copy-invite" type="button">複製連結</button>
+                </div>
+            </section>
+        </dialog>
+        <dialog id="receive-invite" aria-labelledby="receive-title">
+            <div class="dialog-header">
+                <h2 id="receive-title">共享欠款邀請</h2>
+                <button class="icon-button" data-close type="button" aria-label="關閉"><i data-lucide="x"></i></button>
+            </div>
+            <p id="receive-description" role="status"></p>
+            <p class="form-error" role="alert" hidden></p>
+            <div class="dialog-actions">
+                <button class="button primary" id="accept-invite" type="button" hidden>接受邀請</button>
+            </div>
         </dialog>
         <div class="toast" id="toast" role="status" hidden></div>
         <script type="module" src="/src/app.js"></script>

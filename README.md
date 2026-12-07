@@ -1,6 +1,13 @@
 # 欠款帳本
 
-一頁式的繁體中文欠款帳本。輸入人名和金額，同名的金額會合併，並加到總欠款。帳本顯示每人的目前欠款。填錯時可修正金額，將金額改為 0 即可移除該人物。金額使用新台幣整數。
+一頁式的繁體中文欠款帳本。輸入人名和金額即可累加欠款。金額使用新台幣整數，並可逐一修正。
+
+## 選擇人物類型
+
+- **虛擬人物**是自己的私人帳目。同名會累加，金額改為 0 即移除人物。
+- **綁定 Google**會針對指定的 Google 信箱建立邀請。將連結傳給對方，對方用該帳號登入並接受後，雙方就能看到並編輯同一筆金額。再次加入同一信箱的金額會累加到同一筆共享欠款。
+- 既有虛擬人物可從修正金額視窗選擇「綁定 Google 帳號」，原金額會轉入共享。受邀者會在「對方欠我」看到這筆，該金額不計入受邀者的總欠款。
+- 共享金額設為 0 後，雙方仍可查看並繼續編輯。發起者可取消尚未接受的邀請或解除共享，未結清金額會回到發起者的私人帳本。
 
 ## 本機開發
 
@@ -27,6 +34,8 @@ npm run dev
 2. 將 `.env.example` 複製成 `.env.local`，填入 Firebase Web App 的 `apiKey`、`authDomain`、`projectId` 與 `appId`。完成後重新啟動開發伺服器。
 3. 到 Authentication 的授權網域加入 `localhost` 和 `bill.chuen666666.com`。
 4. 在 Firestore 的 Rules 頁面發佈本專案的 `firestore.rules`，或由已登入 Firebase CLI 的開發者執行 `firebase deploy --only firestore:rules --project PROJECT_ID`。
+
+共享功能上線前也需發佈新版規則。規則會檢查受邀者已驗證的 Google 信箱，接受後才會開放共享金額給雙方。
 
 Firebase Web 設定位於瀏覽器端。帳本的資料存取由 Firebase Authentication 與 Firestore 規則控管。Google 登入走 Firebase 提供的彈出式登入視窗。[Google 登入文件](https://firebase.google.com/docs/auth/web/google-signin) · [Firestore 規則文件](https://firebase.google.com/docs/firestore/security/get-started)
 
