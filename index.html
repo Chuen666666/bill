@@ -3,7 +3,7 @@
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <meta name="theme-color" content="#f8f6fc" />
+        <meta name="theme-color" content="#f3f1e9" />
         <meta name="description" content="記下每個人欠多少錢，自動加總所有欠款。" />
         <link rel="manifest" href="/manifest.webmanifest" />
         <link rel="icon" href="/icons/icon-192.png" type="image/png" />
@@ -20,7 +20,7 @@
                     choice === 'dark' || (choice === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
                 root.dataset.themeChoice = choice;
                 root.dataset.theme = dark ? 'dark' : 'light';
-                document.querySelector('meta[name="theme-color"]').content = dark ? '#171321' : '#f8f6fc';
+                document.querySelector('meta[name="theme-color"]').content = dark ? '#17201d' : '#f3f1e9';
             })();
         </script>
         <title>欠款帳本</title>
@@ -28,7 +28,7 @@
     <body>
         <main class="auth-screen" id="auth-view" aria-labelledby="auth-title">
             <div class="panel auth-card">
-                <img src="/icons/icon-192.png" width="58" height="58" alt="" />
+                <span class="auth-mark" aria-hidden="true">$</span>
                 <h1 id="auth-title">欠款帳本</h1>
                 <button class="button primary" id="google-button" type="button" disabled>
                     <i data-lucide="log-in"></i> 使用 Google 登入
@@ -43,7 +43,13 @@
                     <details class="account-menu" id="account-menu">
                         <summary class="account-trigger" id="account-trigger" aria-label="帳號選單">
                             <i data-lucide="user-round" aria-hidden="true"></i>
-                            <img id="account-photo" alt="" referrerpolicy="no-referrer" hidden />
+                            <img
+                                id="account-photo"
+                                src="/icons/icon-192.png"
+                                alt=""
+                                referrerpolicy="no-referrer"
+                                hidden
+                            />
                         </summary>
                         <div class="panel account-actions">
                             <p class="account-name" id="account-name"></p>
@@ -65,24 +71,18 @@
                         type="button"
                         aria-label="切換為深色模式"
                     >
-                        <span id="theme-sun" aria-hidden="true" hidden><i data-lucide="sun"></i></span>
-                        <span id="theme-moon" aria-hidden="true"><i data-lucide="moon"></i></span>
+                        <span id="theme-sun" hidden><i data-lucide="sun" aria-hidden="true"></i></span>
+                        <span id="theme-moon"><i data-lucide="moon" aria-hidden="true"></i></span>
                     </button>
                 </div>
             </header>
-            <main class="frame">
+            <main class="frame" id="ledger-main" hidden>
                 <div class="notice" id="data-notice" role="status" hidden></div>
                 <div id="overview-view">
                     <div class="page-heading"><h1>欠款總覽</h1></div>
                     <section class="balance-card" id="net-balance-card" aria-labelledby="balance-label">
-                        <div class="balance-art" aria-hidden="true">
-                            <div class="art-orbit outer"></div>
-                            <div class="art-orbit inner"></div>
-                            <div class="art-card back"></div>
-                            <div class="art-card front"><i data-lucide="wallet"></i><span></span></div>
-                        </div>
                         <div class="balance-content">
-                            <h2 id="balance-label"><i data-lucide="wallet"></i> 欠款淨額</h2>
+                            <h2 id="balance-label">欠款淨額</h2>
                             <p class="balance-number"><span class="currency">NT$</span> <span id="total">0</span></p>
                             <p class="balance-status" id="net-balance-status" hidden></p>
                         </div>
@@ -137,7 +137,7 @@
                         <p class="field-hint" id="person-prompt" hidden></p>
                         <form id="add-form" aria-labelledby="selected-person-name" hidden>
                             <div class="entry-person" aria-live="polite">
-                                <h2 id="selected-person-name"></h2>
+                                <h2 id="selected-person-name">所選人物</h2>
                                 <p class="field-hint" id="selected-person-meta" hidden></p>
                                 <p class="entry-balance">
                                     <span id="selected-balance-label"></span>
@@ -282,7 +282,7 @@
                     <p class="form-error" role="alert" hidden></p>
                     <div class="dialog-actions"><button class="button primary" type="submit">建立邀請</button></div>
                 </form>
-                <section id="sharing-status" hidden>
+                <div id="sharing-status" hidden>
                     <p id="sharing-description"></p>
                     <div id="sharing-url">
                         <label for="invite-url">邀請連結</label>
@@ -296,7 +296,7 @@
                         <button class="button secondary" id="unlink-button" type="button">取消邀請</button>
                         <button class="button primary" id="copy-invite" type="button">複製連結</button>
                     </div>
-                </section>
+                </div>
                 <form id="change-recipient-form" hidden>
                     <label for="new-recipient-email">新 Google 信箱</label>
                     <input
