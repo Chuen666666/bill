@@ -11,7 +11,7 @@
 
 ## 本機開發
 
-需要 Node.js 22.12 以上、npm 和 Git。
+需要 Node.js 24.12 以上、npm 和 Git。`.node-version` 指定 Cloudflare Workers Builds 使用 Node.js 24。
 
 ```sh
 npm ci
