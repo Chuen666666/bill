@@ -74,7 +74,7 @@ body {
   padding-inline: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
 }
 
-button, input, select {
+button, input {
   font: inherit;
 }
 
@@ -87,7 +87,7 @@ button:disabled {
   opacity: .6;
 }
 
-button:focus-visible, input:focus-visible, select:focus-visible {
+a:focus-visible, button:focus-visible, input:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
@@ -111,8 +111,8 @@ svg {
 
 .topbar-inner {
   min-height: 72px;
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 16px;
 }
@@ -150,6 +150,7 @@ svg {
 .account {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 13px;
   min-width: 0;
 }
@@ -163,19 +164,31 @@ svg {
   color: var(--muted);
 }
 
-.theme-choice {
-  appearance: none;
+.book-nav {
+  display: flex;
+  gap: 4px;
+}
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   min-height: 44px;
-  padding: 7px 22px 7px 9px;
-  border: 1px solid var(--field-line);
+  padding: 8px 16px;
   border-radius: 10px;
-  color: var(--secondary-ink);
-  background:
-    linear-gradient(45deg, transparent 50%, var(--secondary-ink) 50%) right 12px center / 4px 4px no-repeat,
-    linear-gradient(135deg, var(--secondary-ink) 50%, transparent 50%) right 8px center / 4px 4px no-repeat,
-    var(--surface);
-  font-size: .875rem;
-  font-weight: 650;
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.nav-link:hover {
+  background: var(--hover);
+}
+
+.nav-link[aria-current="page"] {
+  background: var(--pale);
+  color: var(--emphasis);
 }
 
 .button {
@@ -194,6 +207,16 @@ svg {
 .button svg {
   width: 17px;
   height: 17px;
+}
+
+.theme-toggle {
+  flex: none;
+  width: 44px;
+  padding: 0;
+}
+
+.theme-toggle span {
+  display: flex;
 }
 
 .primary {
@@ -265,11 +288,6 @@ main.frame {
 }
 
 .page-heading {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: end;
-  gap: 12px;
   margin-bottom: 26px;
 }
 
@@ -284,22 +302,9 @@ h1 {
   line-height: 1.15;
 }
 
-.page-heading p {
-  margin-top: 9px;
-  color: var(--muted);
-  line-height: 1.55;
-}
-
-.heading-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-inline-start: auto;
-}
-
-#install-button {
-  font-size: .875rem;
+.entry-view {
+  max-width: 37.5rem;
+  margin-inline: auto;
 }
 
 .notice {
@@ -309,12 +314,6 @@ h1 {
   border: 1px solid var(--line);
   background: var(--surface);
   color: var(--muted);
-}
-
-.summary-grid {
-  display: grid;
-  grid-template-columns: 1.45fr 1fr;
-  gap: 22px;
 }
 
 .panel {
@@ -329,7 +328,7 @@ h1 {
   isolation: isolate;
   display: flex;
   overflow: hidden;
-  min-height: 294px;
+  min-height: 252px;
   padding: 29px;
   color: white;
   border-radius: var(--radius);
@@ -496,7 +495,6 @@ h1 {
 #add-form {
   display: grid;
   gap: 6px;
-  margin-top: 17px;
 }
 
 label {
@@ -834,7 +832,18 @@ dialog input {
   }
 
   .topbar-inner {
-    min-height: 64px;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px 12px;
+    padding-block: 10px 8px;
+  }
+
+  .book-nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .nav-link {
+    flex: 1;
   }
 
   main.frame {
@@ -843,11 +852,6 @@ dialog input {
 
   .page-heading {
     margin-bottom: 18px;
-  }
-
-  .summary-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 15px;
   }
 
   .balance-card {
@@ -943,16 +947,6 @@ dialog input {
 }
 
 @media (max-width: 340px) {
-  .topbar-inner {
-    flex-wrap: wrap;
-    padding-block: 8px;
-  }
-
-  .account {
-    flex-shrink: 0;
-    margin-inline-start: auto;
-  }
-
   #account-button svg {
     display: none;
   }

@@ -1,4 +1,4 @@
-import {createIcons, Download, LogIn, LogOut, PenLine, Plus, Users, Wallet, X} from 'lucide';
+import {createIcons, LogIn, LogOut, Moon, PenLine, Plus, Sun, Users, Wallet, X} from 'lucide';
 import {number, personName, sortPeople, validAmount} from './ledger.js';
 import {setupPwa} from './pwa.js';
 import {setupSharing} from './sharing.js';
@@ -22,7 +22,7 @@ const appView = byId('app-view');
 const accountButton = byId('account-button');
 const googleButton = byId('google-button');
 const personList = byId('person-list');
-const icons = () => createIcons({icons: {Download, LogIn, LogOut, PenLine, Plus, Users, Wallet, X}});
+const icons = () => createIcons({icons: {LogIn, LogOut, Moon, PenLine, Plus, Sun, Users, Wallet, X}});
 
 let firebase;
 let account;
@@ -177,7 +177,6 @@ function accountChanged(user) {
     if (account && user?.uid !== account.uid) {
         appView.hidden = true;
         editDialog.close();
-        byId('install-help').close();
         sharing.reset();
         editing = undefined;
         editForm.reset();
@@ -359,8 +358,21 @@ document.querySelectorAll('[data-close]').forEach((button) => {
     button.addEventListener('click', () => button.closest('dialog').close());
 });
 
+function syncNavigation() {
+    const adding = window.location.hash === '#add';
+    const addView = byId('add-view');
+    const changed = addView.hidden === adding;
+    addView.hidden = !adding;
+    byId('overview-view').hidden = adding;
+    byId(adding ? 'overview-link' : 'add-link').removeAttribute('aria-current');
+    byId(adding ? 'add-link' : 'overview-link').setAttribute('aria-current', 'page');
+    if (changed && !appView.hidden) window.scrollTo(0, 0);
+}
+
+window.addEventListener('hashchange', syncNavigation);
 window.addEventListener('online', render);
 window.addEventListener('offline', render);
+syncNavigation();
 setupTheme();
 setupPwa();
 render();

@@ -43,13 +43,21 @@
                     <div class="brand">
                         <span class="brand-mark"><i data-lucide="wallet"></i></span> 欠款帳本
                     </div>
+                    <nav class="book-nav" aria-label="帳本導覽">
+                        <a class="nav-link" id="overview-link" href="#overview" aria-current="page">總覽</a>
+                        <a class="nav-link" id="add-link" href="#add">新增記錄</a>
+                    </nav>
                     <div class="account">
                         <span id="account-name" class="account-name" hidden></span>
-                        <select class="theme-choice" id="theme-choice" aria-label="外觀模式">
-                            <option value="system">跟隨系統</option>
-                            <option value="light">淺色</option>
-                            <option value="dark">深色</option>
-                        </select>
+                        <button
+                            class="button secondary theme-toggle"
+                            id="theme-toggle"
+                            type="button"
+                            aria-label="切換為深色模式"
+                        >
+                            <span id="theme-sun" aria-hidden="true" hidden><i data-lucide="sun"></i></span>
+                            <span id="theme-moon" aria-hidden="true"><i data-lucide="moon"></i></span>
+                        </button>
                         <button class="button secondary" id="account-button" type="button">
                             <i data-lucide="log-out"></i><span>登出</span>
                         </button>
@@ -57,19 +65,9 @@
                 </div>
             </header>
             <main class="frame">
-                <div class="page-heading">
-                    <div>
-                        <h1>欠款總覽</h1>
-                        <p>記下私人欠款，或邀請對方一起更新。</p>
-                    </div>
-                    <div class="heading-actions">
-                        <button class="button secondary" id="install-button" type="button" hidden>
-                            <i data-lucide="download"></i> 安裝帳本
-                        </button>
-                    </div>
-                </div>
                 <div class="notice" id="data-notice" role="status" hidden></div>
-                <div class="summary-grid">
+                <div id="overview-view">
+                    <div class="page-heading"><h1>欠款總覽</h1></div>
                     <section class="balance-card" aria-labelledby="balance-label">
                         <div class="balance-art" aria-hidden="true">
                             <div class="art-orbit outer"></div>
@@ -85,11 +83,32 @@
                             </p>
                         </div>
                     </section>
-                    <section class="panel input-card" aria-labelledby="form-title">
-                        <div class="section-title">
-                            <span class="section-icon"><i data-lucide="plus"></i></span>
-                            <h2 id="form-title">新增金額</h2>
+                    <section class="panel people-card" aria-labelledby="people-title">
+                        <div class="people-heading">
+                            <div class="section-title">
+                                <span class="section-icon"><i data-lucide="users"></i></span>
+                                <h2 id="people-title">欠款對象</h2>
+                            </div>
+                            <span class="list-count" id="list-count"></span>
                         </div>
+                        <div class="list-header" id="list-header"><span>對象</span><span>欠款金額</span></div>
+                        <ul id="person-list" class="person-list" aria-label="各人的欠款"></ul>
+                        <p class="empty" id="empty" hidden>目前沒有欠款。</p>
+                    </section>
+                    <section class="panel people-card" id="incoming-card" aria-labelledby="incoming-title" hidden>
+                        <div class="people-heading">
+                            <div class="section-title">
+                                <span class="section-icon"><i data-lucide="users"></i></span>
+                                <h2 id="incoming-title">對方欠我</h2>
+                            </div>
+                        </div>
+                        <div class="list-header editable"><span>對象</span><span>欠款金額</span></div>
+                        <ul id="incoming-list" class="person-list editable" aria-label="對方欠我的金額"></ul>
+                    </section>
+                </div>
+                <div class="entry-view" id="add-view" hidden>
+                    <div class="page-heading"><h1>新增記錄</h1></div>
+                    <div class="panel input-card">
                         <form id="add-form">
                             <fieldset class="entry-kind">
                                 <legend>人物類型</legend>
@@ -141,42 +160,9 @@
                             <p class="form-error" role="alert" hidden></p>
                             <button class="button primary" type="submit"><i data-lucide="plus"></i> 加入欠款</button>
                         </form>
-                    </section>
+                    </div>
                 </div>
-                <section class="panel people-card" aria-labelledby="people-title">
-                    <div class="people-heading">
-                        <div class="section-title">
-                            <span class="section-icon"><i data-lucide="users"></i></span>
-                            <h2 id="people-title">欠款對象</h2>
-                        </div>
-                        <span class="list-count" id="list-count"></span>
-                    </div>
-                    <div class="list-header" id="list-header"><span>對象</span><span>欠款金額</span></div>
-                    <ul id="person-list" class="person-list" aria-label="各人的欠款"></ul>
-                    <p class="empty" id="empty" hidden>目前沒有欠款。輸入人名與金額即可新增。</p>
-                </section>
-                <section class="panel people-card" id="incoming-card" aria-labelledby="incoming-title" hidden>
-                    <div class="people-heading">
-                        <div class="section-title">
-                            <span class="section-icon"><i data-lucide="users"></i></span>
-                            <h2 id="incoming-title">對方欠我</h2>
-                        </div>
-                    </div>
-                    <div class="list-header editable"><span>對象</span><span>欠款金額</span></div>
-                    <ul id="incoming-list" class="person-list editable" aria-label="對方欠我的金額"></ul>
-                </section>
             </main>
-            <dialog id="install-help" aria-labelledby="install-title">
-                <div class="dialog-header">
-                    <h2 id="install-title">安裝欠款帳本</h2>
-                    <button class="icon-button" data-close type="button" aria-label="關閉">
-                        <i data-lucide="x"></i>
-                    </button>
-                </div>
-                <p id="install-description">
-                    在瀏覽器的分享選單選擇「加入主畫面」。若看到「開啟為網頁 App」選項，請將它開啟。
-                </p>
-            </dialog>
             <dialog id="edit" aria-labelledby="edit-title">
                 <form id="edit-form">
                     <div class="dialog-header">
