@@ -40,28 +40,34 @@
         <div id="app-view" hidden>
             <header class="topbar">
                 <div class="frame topbar-inner">
-                    <div class="brand">
-                        <span class="brand-mark"><i data-lucide="wallet"></i></span> 欠款帳本
-                    </div>
+                    <details class="account-menu" id="account-menu">
+                        <summary class="account-trigger" id="account-trigger" aria-label="帳號選單">
+                            <i data-lucide="user-round" aria-hidden="true"></i>
+                            <img id="account-photo" alt="" referrerpolicy="no-referrer" hidden />
+                        </summary>
+                        <div class="panel account-actions">
+                            <p class="account-name" id="account-name"></p>
+                            <button class="button" id="nickname-button" type="button">
+                                <i data-lucide="pen-line"></i> 更改暱稱
+                            </button>
+                            <button class="button" id="sign-out-button" type="button">
+                                <i data-lucide="log-out"></i> 登出
+                            </button>
+                        </div>
+                    </details>
                     <nav class="book-nav" aria-label="帳本導覽">
                         <a class="nav-link" id="overview-link" href="#overview" aria-current="page">總覽</a>
                         <a class="nav-link" id="add-link" href="#add">新增記錄</a>
                     </nav>
-                    <div class="account">
-                        <span id="account-name" class="account-name" hidden></span>
-                        <button
-                            class="button secondary theme-toggle"
-                            id="theme-toggle"
-                            type="button"
-                            aria-label="切換為深色模式"
-                        >
-                            <span id="theme-sun" aria-hidden="true" hidden><i data-lucide="sun"></i></span>
-                            <span id="theme-moon" aria-hidden="true"><i data-lucide="moon"></i></span>
-                        </button>
-                        <button class="button secondary" id="account-button" type="button">
-                            <i data-lucide="log-out"></i><span>登出</span>
-                        </button>
-                    </div>
+                    <button
+                        class="button secondary theme-toggle"
+                        id="theme-toggle"
+                        type="button"
+                        aria-label="切換為深色模式"
+                    >
+                        <span id="theme-sun" aria-hidden="true" hidden><i data-lucide="sun"></i></span>
+                        <span id="theme-moon" aria-hidden="true"><i data-lucide="moon"></i></span>
+                    </button>
                 </div>
             </header>
             <main class="frame">
@@ -148,21 +154,40 @@
                                 ><input
                                     id="amount"
                                     name="amount"
-                                    type="number"
-                                    min="1"
-                                    max="99999999"
-                                    step="1"
-                                    inputmode="numeric"
+                                    type="text"
+                                    maxlength="120"
+                                    autocomplete="off"
+                                    spellcheck="false"
                                     placeholder="0"
+                                    aria-describedby="amount-hint"
                                     required
                                 />
                             </div>
+                            <p class="field-hint" id="amount-hint">可輸入算式，例如 (120 + 80) ÷ 2。結果須為整數。</p>
+                            <output class="amount-result" name="result" for="amount" hidden></output>
                             <p class="form-error" role="alert" hidden></p>
                             <button class="button primary" type="submit"><i data-lucide="plus"></i> 加入欠款</button>
                         </form>
                     </div>
                 </div>
             </main>
+            <dialog id="nickname-dialog" aria-labelledby="nickname-title">
+                <form id="nickname-form">
+                    <div class="dialog-header">
+                        <h2 id="nickname-title">更改暱稱</h2>
+                        <button class="icon-button" data-close type="button" aria-label="關閉">
+                            <i data-lucide="x"></i>
+                        </button>
+                    </div>
+                    <label for="nickname">帳本暱稱</label>
+                    <input id="nickname" name="nickname" type="text" autocomplete="nickname" maxlength="40" required />
+                    <p class="form-error" role="alert" hidden></p>
+                    <div class="dialog-actions">
+                        <button class="button secondary" data-close type="button">取消</button>
+                        <button class="button primary" type="submit">儲存暱稱</button>
+                    </div>
+                </form>
+            </dialog>
             <dialog id="edit" aria-labelledby="edit-title">
                 <form id="edit-form">
                     <div class="dialog-header">
@@ -176,13 +201,15 @@
                     <input
                         id="new-amount"
                         name="amount"
-                        type="number"
-                        min="0"
-                        max="99999999"
-                        step="1"
-                        inputmode="numeric"
+                        type="text"
+                        maxlength="120"
+                        autocomplete="off"
+                        spellcheck="false"
+                        aria-describedby="edit-amount-hint edit-hint"
                         required
                     />
+                    <p class="field-hint" id="edit-amount-hint">可輸入算式，例如 250 − 50。結果須為整數。</p>
+                    <output class="amount-result" name="result" for="new-amount" hidden></output>
                     <p class="field-hint" id="edit-hint">金額設為 0 時，這位對象會從帳本移除。</p>
                     <p class="form-error" role="alert" hidden></p>
                     <div class="dialog-actions">

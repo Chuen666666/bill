@@ -1,5 +1,5 @@
-import {createIcons, LogIn, LogOut, Moon, PenLine, Plus, Sun, Users, Wallet, X} from 'lucide';
-import {number, personName, sortPeople, validAmount} from './ledger.js';
+import {createIcons, LogIn, LogOut, Moon, PenLine, Plus, Sun, UserRound, Users, Wallet, X} from 'lucide';
+import {calculateAmount, number, personName, sortPeople, validAmount} from './ledger.js';
 import {setupPwa} from './pwa.js';
 import {setupSharing} from './sharing.js';
 import {setupTheme} from './theme.js';
@@ -19,10 +19,17 @@ const editForm = byId('edit-form');
 const editDialog = byId('edit');
 const authView = byId('auth-view');
 const appView = byId('app-view');
-const accountButton = byId('account-button');
+const accountMenu = byId('account-menu');
+const accountTrigger = byId('account-trigger');
+const accountPhoto = byId('account-photo');
+const nicknameButton = byId('nickname-button');
+const nicknameDialog = byId('nickname-dialog');
+const nicknameForm = byId('nickname-form');
+const nicknameInput = byId('nickname');
+const signOutButton = byId('sign-out-button');
 const googleButton = byId('google-button');
 const personList = byId('person-list');
-const icons = () => createIcons({icons: {LogIn, LogOut, Moon, PenLine, Plus, Sun, Users, Wallet, X}});
+const icons = () => createIcons({icons: {LogIn, LogOut, Moon, PenLine, Plus, Sun, UserRound, Users, Wallet, X}});
 
 let firebase;
 let account;
@@ -142,8 +149,6 @@ function render() {
     const message = statusMessage();
     byId('data-notice').textContent = message;
     byId('data-notice').hidden = !message;
-    byId('account-name').textContent = account?.displayName || account?.email || '';
-    byId('account-name').hidden = !account;
     personList.classList.toggle('editable', Boolean(account));
     byId('list-header').classList.toggle('editable', Boolean(account));
     personList.replaceChildren(...(waiting ? [] : sorted.map(rowFor)));
@@ -160,7 +165,8 @@ function render() {
 function openEditor(entry) {
     editing = entry;
     byId('edit-person').textContent = labelFor(entry);
-    byId('new-amount').value = entry.amount;
+    editForm.elements.amount.value = entry.amount;
+    renderAmountPreview(editForm, 0);
     const shared = entry.kind === 'shared';
     byId('edit-hint').textContent = shared
         ? '金額設為 0 代表結清，兩邊仍可查看並更新。'
@@ -172,17 +178,27 @@ function openEditor(entry) {
     byId('new-amount').select();
 }
 
+function renderAccountName() {
+    byId('account-name').textContent = account?.displayName || account?.email || '';
+}
+
 function accountChanged(user) {
     unsubscribe?.();
     if (account && user?.uid !== account.uid) {
         appView.hidden = true;
+        accountMenu.open = false;
+        nicknameDialog.close();
+        nicknameForm.reset();
+        setError(nicknameForm);
         editDialog.close();
         sharing.reset();
         editing = undefined;
         editForm.reset();
+        renderAmountPreview(editForm, 0);
         setError(editForm);
         byId('edit-person').textContent = '';
         addForm.reset();
+        renderAmountPreview(addForm);
         syncEntryKind();
         setError(addForm);
         window.clearTimeout(toastTimer);
@@ -190,6 +206,11 @@ function accountChanged(user) {
         byId('toast').hidden = true;
     }
     account = user;
+    renderAccountName();
+    const googlePhoto = user?.providerData.find(({providerId}) => providerId === 'google.com')?.photoURL;
+    accountPhoto.hidden = true;
+    if (/^https:\/\/[\w-]+\.googleusercontent\.com\//u.test(googlePhoto ?? '')) accountPhoto.src = googlePhoto;
+    else accountPhoto.removeAttribute('src');
     authState = 'ready';
     setError(authView);
     people = [];
@@ -249,6 +270,15 @@ function syncEntryKind() {
     targetEmail.disabled = !shared;
 }
 
+function renderAmountPreview(form, minimum = 1) {
+    const output = form.elements.result;
+    const amount = calculateAmount(form.elements.amount.value);
+    output.value = validAmount(amount, minimum) ? '＝ NT$ ' + number.format(amount) : '';
+    output.hidden = !output.value;
+}
+
+addForm.elements.amount.addEventListener('input', () => renderAmountPreview(addForm));
+editForm.elements.amount.addEventListener('input', () => renderAmountPreview(editForm, 0));
 addForm.addEventListener('change', syncEntryKind);
 syncEntryKind();
 
@@ -257,9 +287,13 @@ addForm.addEventListener('submit', async (event) => {
     if (!account) return;
     setError(addForm);
     const person = personName(byId('person').value);
-    const amount = byId('amount').valueAsNumber;
-    if (!person || !validAmount(amount)) {
-        setError(addForm, '請輸入人名與有效的整數金額。');
+    const amount = calculateAmount(addForm.elements.amount.value);
+    if (!person) {
+        setError(addForm, '請輸入欠款對象的名稱。');
+        return;
+    }
+    if (!validAmount(amount)) {
+        setError(addForm, '請輸入有效金額或算式，結果須為 1 到 99,999,999 的整數。');
         return;
     }
     if (!navigator.onLine || snapshotFromCache) {
@@ -285,6 +319,7 @@ addForm.addEventListener('submit', async (event) => {
             : await firebase.addAmount(uid, person, amount);
         if (account?.uid !== uid) return;
         addForm.reset();
+        renderAmountPreview(addForm);
         syncEntryKind();
         byId('person').focus();
         toast('已加入 ' + person + ' 的欠款。');
@@ -304,9 +339,13 @@ byId('edit-sharing').addEventListener('click', () => {
 
 editForm.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (!account || !editing) return;
     setError(editForm);
-    const amount = byId('new-amount').valueAsNumber;
-    if (!account || !editing || !validAmount(amount, 0)) return;
+    const amount = calculateAmount(editForm.elements.amount.value);
+    if (!validAmount(amount, 0)) {
+        setError(editForm, '請輸入有效金額或算式，結果須為 0 到 99,999,999 的整數。');
+        return;
+    }
     if (!navigator.onLine || snapshotFromCache) {
         setError(editForm, '恢復連線後即可儲存欠款。');
         return;
@@ -327,15 +366,80 @@ editForm.addEventListener('submit', async (event) => {
     }
 });
 
-accountButton.addEventListener('click', async () => {
+accountPhoto.addEventListener('load', () => {
+    accountPhoto.hidden = !accountPhoto.naturalWidth;
+});
+accountPhoto.addEventListener('error', () => {
+    accountPhoto.hidden = true;
+});
+
+document.addEventListener('click', (event) => {
+    if (accountMenu.open && !accountMenu.contains(event.target)) accountMenu.open = false;
+});
+accountMenu.addEventListener('focusout', (event) => {
+    if (event.relatedTarget && !accountMenu.contains(event.relatedTarget)) accountMenu.open = false;
+});
+accountMenu.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && accountMenu.open) {
+        accountMenu.open = false;
+        accountTrigger.focus();
+    }
+});
+
+nicknameButton.addEventListener('click', () => {
     if (!account) return;
-    accountButton.disabled = true;
+    accountMenu.open = false;
+    accountTrigger.focus();
+    nicknameInput.value = account.displayName ?? '';
+    setError(nicknameForm);
+    nicknameDialog.showModal();
+    nicknameInput.focus();
+    nicknameInput.select();
+});
+
+nicknameForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const user = account;
+    const button = event.submitter;
+    if (!user || button.disabled) return;
+    const nickname = personName(nicknameInput.value);
+    if (!nickname || nickname.length > 40) {
+        setError(nicknameForm, '請輸入 1 到 40 個字元的暱稱。');
+        return;
+    }
+    if (!navigator.onLine) {
+        setError(nicknameForm, '恢復連線後即可儲存暱稱。');
+        return;
+    }
+    setError(nicknameForm);
+    button.disabled = true;
+    nicknameButton.disabled = true;
+    try {
+        await firebase.updateNickname(user, nickname);
+        if (account !== user) return;
+        renderAccountName();
+        nicknameDialog.close();
+        toast('已更新帳本暱稱。');
+    } catch {
+        if (account === user && nicknameDialog.open) setError(nicknameForm, '無法儲存暱稱，請稍後再試。');
+    } finally {
+        button.disabled = false;
+        nicknameButton.disabled = false;
+    }
+});
+
+signOutButton.addEventListener('click', async () => {
+    const user = account;
+    if (!user) return;
+    accountMenu.open = false;
+    accountTrigger.focus();
+    signOutButton.disabled = true;
     try {
         await firebase.signOut();
     } catch {
-        toast('登出失敗，請稍後再試。');
+        if (account === user) toast('登出失敗，請稍後再試。');
     } finally {
-        accountButton.disabled = false;
+        signOutButton.disabled = false;
     }
 });
 

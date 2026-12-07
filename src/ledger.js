@@ -25,3 +25,69 @@ export function sortPeople(people) {
 export function validAmount(amount, minimum = 1) {
     return Number.isSafeInteger(amount) && amount >= minimum && amount <= maximumAmount;
 }
+
+export function calculateAmount(value) {
+    if (value.length > 120) return NaN;
+    const expression = value.normalize('NFKC').replaceAll('×', '*').replaceAll('÷', '/').replaceAll('−', '-');
+    const tokens = expression.match(/\d+\.?\d*|\.\d+|\S/gu) ?? [];
+    let index = 0;
+
+    function take(token) {
+        if (tokens[index] !== token) return false;
+        index++;
+        return true;
+    }
+
+    // Keep intermediate values as fractions so decimal arithmetic stays exact.
+    function factor() {
+        if (take('+')) return factor();
+        if (take('-')) {
+            const [numerator, denominator] = factor();
+            return [-numerator, denominator];
+        }
+        if (take('(')) {
+            const value = sum();
+            if (!take(')')) throw new SyntaxError();
+            return value;
+        }
+        const token = tokens[index++];
+        if (!/^(?:\d+\.?\d*|\.\d+)$/u.test(token ?? '')) throw new SyntaxError();
+        const [whole, decimal = ''] = token.split('.');
+        return [BigInt(whole + decimal), 10n ** BigInt(decimal.length)];
+    }
+
+    function product() {
+        let [numerator, denominator] = factor();
+        while (tokens[index] === '*' || tokens[index] === '/') {
+            const operator = tokens[index++];
+            const [rightNumerator, rightDenominator] = factor();
+            if (operator === '*') {
+                numerator *= rightNumerator;
+                denominator *= rightDenominator;
+            } else {
+                if (rightNumerator === 0n) throw new SyntaxError();
+                numerator *= rightDenominator;
+                denominator *= rightNumerator;
+            }
+        }
+        return [numerator, denominator];
+    }
+
+    function sum() {
+        let [numerator, denominator] = product();
+        while (tokens[index] === '+' || tokens[index] === '-') {
+            const operator = tokens[index++];
+            const [rightNumerator, rightDenominator] = product();
+            const signed = operator === '+' ? rightNumerator : -rightNumerator;
+            numerator = numerator * rightDenominator + signed * denominator;
+            denominator *= rightDenominator;
+        }
+        return [numerator, denominator];
+    }
+
+    try {
+        const [numerator, denominator] = sum();
+        if (index === tokens.length && numerator % denominator === 0n) return Number(numerator / denominator);
+    } catch {}
+    return NaN;
+}

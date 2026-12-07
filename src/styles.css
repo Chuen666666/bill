@@ -87,7 +87,7 @@ button:disabled {
   opacity: .6;
 }
 
-a:focus-visible, button:focus-visible, input:focus-visible {
+a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
@@ -117,16 +117,6 @@ svg {
   gap: 16px;
 }
 
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  font-size: 1.17rem;
-  font-weight: 750;
-  letter-spacing: .035em;
-  white-space: nowrap;
-}
-
 .brand-mark, .section-icon {
   display: grid;
   place-items: center;
@@ -147,19 +137,67 @@ svg {
   height: 21px;
 }
 
-.account {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 13px;
-  min-width: 0;
+.account-menu {
+  position: relative;
+  justify-self: start;
+}
+
+.account-trigger {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--field-line);
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--pale);
+  color: var(--emphasis);
+  list-style: none;
+  cursor: pointer;
+}
+
+.account-trigger::-webkit-details-marker {
+  display: none;
+}
+
+.account-trigger:hover, .account-menu[open] .account-trigger {
+  border-color: var(--focus);
+}
+
+.account-trigger img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.account-actions {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 8px);
+  inset-inline-start: 0;
+  width: min(240px, calc(100vw - 36px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  padding: 6px;
+}
+
+.account-actions .button {
+  width: 100%;
+  justify-content: flex-start;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+}
+
+.account-actions .button:hover {
+  background: var(--hover);
 }
 
 .account-name {
-  max-width: 18rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  padding: 10px 15px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
   font-size: .875rem;
   color: var(--muted);
 }
@@ -210,7 +248,7 @@ svg {
 }
 
 .theme-toggle {
-  flex: none;
+  justify-self: end;
   width: 44px;
   padding: 0;
 }
@@ -805,7 +843,16 @@ dialog input {
 }
 
 .field-hint {
+  color: var(--muted);
   font-size: .875rem;
+}
+
+.amount-result {
+  display: block;
+  margin-block: 4px;
+  color: var(--emphasis);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
 }
 
 .dialog-actions {
@@ -893,32 +940,8 @@ dialog input {
     width: calc(100% - 24px);
   }
 
-  .account-name {
-    display: none;
-  }
-
-  .account {
-    gap: 6px;
-  }
-
   .topbar-inner {
     gap: 8px;
-  }
-
-  .brand {
-    gap: 8px;
-    font-size: 1rem;
-  }
-
-  .brand-mark {
-    width: 34px;
-    height: 34px;
-  }
-
-  #account-button {
-    gap: 4px;
-    padding-inline: 8px;
-    font-size: .875rem;
   }
 
   .art-card.back {
@@ -943,11 +966,5 @@ dialog input {
 
   dialog {
     padding: 16px;
-  }
-}
-
-@media (max-width: 340px) {
-  #account-button svg {
-    display: none;
   }
 }

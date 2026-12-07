@@ -7,7 +7,8 @@ import {
     initializeAuth,
     onAuthStateChanged,
     signInWithPopup,
-    signOut
+    signOut,
+    updateProfile
 } from 'firebase/auth';
 import {googleEmail, makeKey, personKey, personName, validAmount} from './ledger.js';
 
@@ -186,6 +187,7 @@ export async function connectFirebase(config) {
         onAccount: (callback) => onAuthStateChanged(auth, callback),
         signIn: () => signInWithPopup(auth, provider),
         signOut: () => signOut(auth),
+        updateNickname: (user, displayName) => updateProfile(user, {displayName}),
         watch,
         addAmount,
         correctAmount,
