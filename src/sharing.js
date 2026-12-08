@@ -17,13 +17,15 @@ function getInviteId() {
     return /^[a-zA-Z0-9]{20}$/u.test(id ?? '') ? id : null;
 }
 
-export function setupSharing({account, service, canManage, askToSignIn, setError, toast, writeMessage}) {
+export function setupSharing({account, service, canManage, onBind, askToSignIn, setError, toast, writeMessage}) {
     let selected;
     let receiving;
     let request = 0;
+    let directChange = false;
 
-    function show(entry) {
+    function show(entry, {changeRecipient = false} = {}) {
         selected = entry;
+        directChange = changeRecipient;
         setError(bind);
         setError(shareStatus);
         changeForm.hidden = true;
@@ -48,6 +50,7 @@ export function setupSharing({account, service, canManage, askToSignIn, setError
             byId('bind-description').textContent = '將「' + entry.person + '」的欠款轉成共享，並建立邀請連結。';
         }
         if (!manage.open) manage.showModal();
+        if (directChange) openChangeForm();
     }
 
     bind.addEventListener('submit', async (event) => {
@@ -61,7 +64,10 @@ export function setupSharing({account, service, canManage, askToSignIn, setError
         button.disabled = true;
         try {
             const entry = await service().invitePerson(user, {entry: original, email: byId('bind-email').value});
-            if (account()?.uid === user.uid && manage.open && selected === original) show(entry);
+            if (account()?.uid === user.uid) {
+                onBind(original, entry);
+                if (manage.open && selected === original) show(entry);
+            }
         } catch (error) {
             if (account()?.uid === user.uid && manage.open && selected === original)
                 setError(bind, writeMessage(error));
@@ -70,17 +76,19 @@ export function setupSharing({account, service, canManage, askToSignIn, setError
         }
     });
 
-    changeButton.addEventListener('click', () => {
+    function openChangeForm() {
         changeForm.reset();
         setError(changeForm);
         shareStatus.hidden = true;
         changeForm.hidden = false;
         byId('sharing-title').textContent = '更換 Google 帳號';
         newRecipientEmail.focus();
-    });
+    }
+    changeButton.addEventListener('click', openChangeForm);
 
     byId('cancel-recipient-change').addEventListener('click', () => {
         if (!selected) return;
+        if (directChange) return manage.close();
         show(selected);
         changeButton.focus();
     });

@@ -108,13 +108,24 @@
                     <div class="panel input-card">
                         <p class="field-hint" id="person-prompt" hidden></p>
                         <form id="add-form" aria-labelledby="selected-person-name" hidden>
-                            <div class="entry-person" aria-live="polite">
-                                <h2 id="selected-person-name">所選人物</h2>
-                                <p class="field-hint" id="selected-person-meta" hidden></p>
-                                <p class="entry-balance">
-                                    <span>目前餘額</span>
-                                    <strong id="selected-balance"></strong>
-                                </p>
+                            <div class="entry-person">
+                                <div class="entry-person-summary" aria-live="polite">
+                                    <h2 id="selected-person-name">所選人物</h2>
+                                    <p class="field-hint" id="selected-person-meta" hidden></p>
+                                    <p class="entry-balance">
+                                        <span>目前餘額</span>
+                                        <strong id="selected-balance"></strong>
+                                    </p>
+                                </div>
+                                <button
+                                    class="button secondary"
+                                    id="entry-sharing"
+                                    type="button"
+                                    aria-haspopup="dialog"
+                                    hidden
+                                >
+                                    綁定 Google 帳號
+                                </button>
                             </div>
                             <label for="amount">新增記錄</label>
                             <div class="amount-field">

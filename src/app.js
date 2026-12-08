@@ -25,6 +25,7 @@ const config = {
 const configured = Object.values(config).every((value) => value?.trim());
 const byId = (id) => document.getElementById(id);
 const addForm = byId('add-form');
+const entrySharingButton = byId('entry-sharing');
 const personChoices = byId('person-choices');
 const personForm = byId('person-form');
 const personDialog = byId('person-dialog');
@@ -76,12 +77,19 @@ let rosterKey = '';
 let toastTimer;
 
 const connected = () => navigator.onLine && !snapshotFromCache && phase === 'ready';
+const canManageSharing = () => connected() && !sharedUnavailable;
 const amountForViewer = (entry) => relativeAmount(entry, account?.uid);
+const selectedPerson = () => people.find(({id}) => id === selectedPersonId);
 const labelFor = (entry) => (isSharedByOther(entry, account?.uid) ? entry.ownerName : entry.person);
 const sharing = setupSharing({
     account: () => account,
     service: () => firebase,
-    canManage: () => connected() && !sharedUnavailable,
+    canManage: canManageSharing,
+    onBind: (original, entry) => {
+        if (selectedPersonId !== original.id) return;
+        selectedPersonId = entry.id;
+        renderPersonSelection();
+    },
     askToSignIn: (invited) => {
         invitationSignIn = invited;
         renderAuth();
@@ -171,7 +179,7 @@ function otherEmailFor(entry) {
 }
 
 function renderPersonSelection() {
-    const entry = phase === 'ready' ? people.find(({id}) => id === selectedPersonId) : undefined;
+    const entry = phase === 'ready' ? selectedPerson() : undefined;
     addForm.hidden = !entry;
     const prompt = byId('person-prompt');
     prompt.hidden = Boolean(entry) || phase !== 'ready';
@@ -182,6 +190,9 @@ function renderPersonSelection() {
     meta.textContent = email ?? '';
     meta.hidden = !email;
     byId('selected-balance').textContent = entry ? 'NT$ ' + signedNumber.format(amountForViewer(entry)) : '';
+    entrySharingButton.hidden = !entry || isSharedByOther(entry, account?.uid);
+    entrySharingButton.disabled = !canManageSharing();
+    entrySharingButton.textContent = entry?.kind === 'shared' ? '更換 Google 帳號' : '綁定 Google 帳號';
     for (const button of personChoices.children) {
         button.setAttribute('aria-pressed', String(button.dataset.personId === entry?.id));
     }
@@ -380,6 +391,11 @@ personChoices.addEventListener('click', (event) => {
     const id = event.target.closest('[data-person-id]')?.dataset.personId;
     if (id) selectPerson(id);
 });
+entrySharingButton.addEventListener('click', () => {
+    const entry = selectedPerson();
+    if (!entry || !canManageSharing() || isSharedByOther(entry, account?.uid)) return;
+    sharing.show(entry, {changeRecipient: entry.kind === 'shared'});
+});
 syncEntryKind();
 
 byId('new-person-button').addEventListener('click', () => {
@@ -430,7 +446,7 @@ addForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!account) return;
     setError(addForm);
-    const entry = people.find(({id}) => id === selectedPersonId);
+    const entry = selectedPerson();
     const input = addForm.elements.amount;
     const expression = input.value;
     const amount = calculateAmount(expression);
