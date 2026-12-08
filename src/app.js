@@ -381,7 +381,10 @@ function syncEntryKind() {
 function renderAmountPreview(form) {
     const output = form.elements.result;
     const amount = calculateAmount(form.elements.amount.value);
-    output.value = validAmount(amount, {allowZero: form === editForm}) ? '＝ NT$ ' + number.format(amount) : '';
+    const isCorrection = form === editForm;
+    const prefix = isCorrection ? '＝ NT$ ' : '本次增減 NT$ ';
+    const sign = !isCorrection && amount > 0 ? '+' : '';
+    output.value = validAmount(amount, {allowZero: isCorrection}) ? prefix + sign + number.format(amount) : '';
     output.hidden = !output.value;
 }
 
