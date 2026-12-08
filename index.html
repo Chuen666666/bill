@@ -91,13 +91,13 @@
                         <div class="people-heading">
                             <div class="section-title">
                                 <span class="section-icon"><i data-lucide="arrow-up-right"></i></span>
-                                <h2 id="people-title">我欠對方</h2>
+                                <h2 id="people-title">應付款項</h2>
                             </div>
                             <span class="list-count" id="list-count"></span>
                         </div>
                         <div class="list-header" id="list-header"><span>對象</span><span>欠款金額</span></div>
-                        <ul id="person-list" class="person-list" aria-label="各人的欠款"></ul>
-                        <p class="empty" id="empty" hidden>目前沒有欠對方的款項。</p>
+                        <ul id="person-list" class="person-list" aria-label="各人的應付款項"></ul>
+                        <p class="empty" id="empty" hidden>目前沒有應付款項。</p>
                     </section>
                     <section
                         class="panel people-card receivable-card"
@@ -160,7 +160,7 @@
                                 />
                             </div>
                             <p class="field-hint" id="amount-hint">
-                                正數代表我欠對方，負數代表對方欠我。可輸入最多兩位小數或算式，例如 100 ÷ 8。
+                                正數為應付，負數為應收。可輸入最多兩位小數或算式，例如 100 ÷ 8。
                             </p>
                             <output class="amount-result" name="result" for="amount" hidden></output>
                             <div
@@ -247,9 +247,7 @@
                         aria-describedby="edit-amount-hint"
                         required
                     />
-                    <p class="field-hint" id="edit-amount-hint">
-                        正數代表我欠對方，負數代表對方欠我。可輸入最多兩位小數或算式。
-                    </p>
+                    <p class="field-hint" id="edit-amount-hint">正數為應付，負數為應收。可輸入最多兩位小數或算式。</p>
                     <output class="amount-result" name="result" for="new-amount" hidden></output>
                     <div class="amount-keypad" data-amount-keypad role="group" aria-label="金額鍵盤" hidden></div>
                     <p class="form-error" role="alert" hidden></p>

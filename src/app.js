@@ -195,7 +195,7 @@ function renderPersonSelection() {
     meta.textContent = email ?? '';
     meta.hidden = !email;
     const amount = entry ? amountForViewer(entry) : 0;
-    byId('selected-balance-label').textContent = amount > 0 ? '我欠對方' : amount < 0 ? '對方欠我' : '目前金額';
+    byId('selected-balance-label').textContent = amount > 0 ? '應付款項' : amount < 0 ? '對方欠我' : '目前金額';
     byId('selected-balance').textContent = entry ? 'NT$ ' + number.format(amount) : '';
     for (const button of personChoices.children) {
         button.setAttribute('aria-pressed', String(button.dataset.personId === entry?.id));
@@ -247,7 +247,7 @@ function render() {
     byId('total').textContent = waiting ? '—' : (net > 0 ? '+' : '') + number.format(net);
     byId('net-balance-card').dataset.valueSign = String(Math.sign(net));
     const netStatus = byId('net-balance-status');
-    netStatus.textContent = net > 0 ? '我欠對方較多' : net < 0 ? '對方欠我較多' : '目前無淨欠款';
+    netStatus.textContent = net > 0 ? '應付金額較高' : net < 0 ? '對方欠我較多' : '目前無淨欠款';
     netStatus.hidden = waiting;
     byId('list-count').textContent = waiting ? '' : '共 ' + outgoing.length + ' 位';
     byId('list-header').hidden = !outgoing.length || waiting;

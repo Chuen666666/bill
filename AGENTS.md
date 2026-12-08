@@ -8,6 +8,7 @@
 ## Product behavior
 
 - The debt ledger is a single-page Vite app for tracking one current balance per person. The overview groups positive balances, negative balances, and zero balances. Its summary shows one signed net amount. Red means the viewer owes more, green means others owe the viewer more, and gray means the net is zero. Preserve the sign and text labels alongside color.
+- Label payable balances `應付款項` in the overview and person details. The amount forms use `應付` for positive values and `應收` for negative values.
 - Users add a virtual or Google-linked person at zero, select an existing person from the horizontal picker, and enter an adjustment. Zero balances remain available for future entries. Correcting a balance replaces it. The mobile keypad and desktop input both support decimals, parentheses, and standard four-operation precedence.
 - The UI uses paper-toned surfaces, ruled rows, and aligned amount columns with a dark counterpart. Keep the layout responsive and make monetary values visually distinct from labels. When changing the theme backgrounds, keep the CSS, the initial theme color in index.html, and the light PWA manifest color aligned.
 
