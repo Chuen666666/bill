@@ -7,10 +7,10 @@
 
 ## Product behavior
 
-- The debt ledger is a single-page Vite app for tracking one current balance per person. The overview groups positive balances, negative balances, and zero balances. Its summary shows one signed net amount. Red means the viewer owes more, green means others owe the viewer more, and gray means the net is zero. Preserve the sign and text labels alongside color.
-- The overview lists payable balances under `債務狀況`. Person details use `應付款項` for a positive balance. Label an adjustment `本次增減金額` and preview it with its sign. The correction form uses `應付` for positive balances and `應收` for negative balances.
-- Users add a virtual or Google-linked person at zero, select an existing person from the horizontal picker, and enter an adjustment. Zero balances remain available for future entries. Correcting a balance replaces it. The mobile keypad and desktop input both support decimals, parentheses, and standard four-operation precedence.
-- The UI uses paper-toned surfaces, ruled rows, and aligned amount columns with a dark counterpart. Keep the layout responsive and make monetary values visually distinct from labels. When changing the theme backgrounds, keep the CSS, the initial theme color in index.html, and the light PWA manifest color aligned.
+- The debt ledger is a single-page Vite app for tracking one current balance per person. The overview lists every person under `債務狀況`, including zero balances. The summary and the rows show signed amounts. Red marks positive amounts, green marks negative amounts, and gray marks zero. Preserve the signs alongside color.
+- Label the adjustment field `新增記錄`, explain that it adds to the current balance, and preview the signed adjustment. Correcting a balance replaces it. The correction form uses `應付` for positive balances and `應收` for negative balances.
+- Users add a virtual or Google-linked person at zero, select an existing person from the horizontal picker, and enter an adjustment. Zero balances remain available for future entries. The mobile keypad and desktop input both support decimals, parentheses, and standard four-operation precedence using `+ - * /` and `()`.
+- The UI uses paper-toned surfaces, ruled rows, and aligned amount columns with a dark counterpart. Keep the layout responsive and make monetary values visually distinct from labels. The favicon and PWA icons use a cream dollar sign on forest green. Keep the maskable and Apple touch icon backgrounds opaque. When changing the theme backgrounds, keep the CSS, the initial theme color in index.html, and the light PWA manifest color aligned.
 
 ## Data and access
 

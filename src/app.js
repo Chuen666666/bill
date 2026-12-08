@@ -1,17 +1,4 @@
-import {
-    ArrowDownLeft,
-    ArrowUpRight,
-    Check,
-    createIcons,
-    LogIn,
-    LogOut,
-    Moon,
-    PenLine,
-    Plus,
-    Sun,
-    UserRound,
-    X
-} from 'lucide';
+import {createIcons, LogIn, LogOut, Moon, PenLine, Plus, Sun, UserRound, X} from 'lucide';
 import {setupAmountKeypads} from './amount-keypad.js';
 import {
     calculateAmount,
@@ -19,6 +6,7 @@ import {
     number,
     personName,
     relativeAmount,
+    signedNumber,
     sortPeople,
     sumAmounts,
     validAmount
@@ -60,9 +48,6 @@ const personList = byId('person-list');
 const icons = () =>
     createIcons({
         icons: {
-            ArrowDownLeft,
-            ArrowUpRight,
-            Check,
             LogIn,
             LogOut,
             Moon,
@@ -137,7 +122,9 @@ function rowFor(entry, index) {
     const shared = entry.kind === 'shared';
     typeLabel.classList.toggle('shared-label', shared);
     typeLabel.textContent = shared ? (entry.members.length > 1 ? '共享' : '待接受邀請') : '虛擬人物';
-    row.querySelector('strong').textContent = number.format(amountForViewer(entry));
+    const amount = amountForViewer(entry);
+    row.dataset.valueSign = String(Math.sign(amount));
+    row.querySelector('strong').textContent = signedNumber.format(amount);
     if (account) {
         const button = document.createElement('button');
         button.className = 'icon-button edit-button';
@@ -194,9 +181,7 @@ function renderPersonSelection() {
     const email = entry ? otherEmailFor(entry) : '';
     meta.textContent = email ?? '';
     meta.hidden = !email;
-    const amount = entry ? amountForViewer(entry) : 0;
-    byId('selected-balance-label').textContent = amount > 0 ? '應付款項' : amount < 0 ? '對方欠我' : '目前金額';
-    byId('selected-balance').textContent = entry ? 'NT$ ' + number.format(amount) : '';
+    byId('selected-balance').textContent = entry ? 'NT$ ' + signedNumber.format(amountForViewer(entry)) : '';
     for (const button of personChoices.children) {
         button.setAttribute('aria-pressed', String(button.dataset.personId === entry?.id));
     }
@@ -239,29 +224,20 @@ function render() {
     ledgerMain.hidden = !account;
     renderAuth();
     const sorted = sortPeople(people);
-    const outgoing = sorted.filter((entry) => amountForViewer(entry) > 0);
-    const incoming = sorted.filter((entry) => amountForViewer(entry) < 0);
-    const settled = sorted.filter((entry) => entry.amount === 0);
     const waiting = !account || phase !== 'ready';
     const net = waiting ? 0 : sumAmounts(people.map(amountForViewer));
-    byId('total').textContent = waiting ? '—' : (net > 0 ? '+' : '') + number.format(net);
+    byId('total').textContent = waiting ? '—' : signedNumber.format(net);
     byId('net-balance-card').dataset.valueSign = String(Math.sign(net));
     const netStatus = byId('net-balance-status');
     netStatus.textContent = net > 0 ? '應付金額較高' : net < 0 ? '對方欠我較多' : '目前無淨欠款';
     netStatus.hidden = waiting;
-    byId('list-count').textContent = waiting ? '' : '共 ' + outgoing.length + ' 位';
-    byId('list-header').hidden = !outgoing.length || waiting;
-    byId('empty').hidden = Boolean(outgoing.length) || waiting;
+    byId('list-count').textContent = waiting ? '' : '共 ' + sorted.length + ' 位';
+    byId('list-header').hidden = !sorted.length || waiting;
+    byId('empty').hidden = Boolean(sorted.length) || waiting;
     const message = statusMessage();
     byId('data-notice').textContent = message;
     byId('data-notice').hidden = !message;
-    personList.classList.toggle('editable', Boolean(account));
-    byId('list-header').classList.toggle('editable', Boolean(account));
-    personList.replaceChildren(...(waiting ? [] : outgoing.map(rowFor)));
-    byId('incoming-card').hidden = waiting || !incoming.length;
-    byId('incoming-list').replaceChildren(...(waiting ? [] : incoming.map(rowFor)));
-    byId('zero-card').hidden = waiting || !settled.length;
-    byId('zero-list').replaceChildren(...(waiting ? [] : settled.map(rowFor)));
+    personList.replaceChildren(...(waiting ? [] : sorted.map(rowFor)));
     renderPersonPicker();
     icons();
 }
@@ -382,9 +358,8 @@ function renderAmountPreview(form) {
     const output = form.elements.result;
     const amount = calculateAmount(form.elements.amount.value);
     const isCorrection = form === editForm;
-    const prefix = isCorrection ? '＝ NT$ ' : '本次增減 NT$ ';
-    const sign = !isCorrection && amount > 0 ? '+' : '';
-    output.value = validAmount(amount, {allowZero: isCorrection}) ? prefix + sign + number.format(amount) : '';
+    const preview = isCorrection ? '＝ NT$ ' + number.format(amount) : 'NT$ ' + signedNumber.format(amount);
+    output.value = validAmount(amount, {allowZero: isCorrection}) ? preview : '';
     output.hidden = !output.value;
 }
 
