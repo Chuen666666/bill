@@ -1,6 +1,7 @@
 const maximumAmount = 99_999_999;
 const centsPerDollar = 100;
 export const number = new Intl.NumberFormat('zh-TW', {maximumFractionDigits: 2});
+export const signedNumber = new Intl.NumberFormat('zh-TW', {maximumFractionDigits: 2, signDisplay: 'exceptZero'});
 
 export function personName(value) {
     return value.trim().replace(/\s+/gu, ' ');

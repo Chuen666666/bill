@@ -115,12 +115,6 @@ svg {
   gap: 16px;
 }
 
-.section-icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-}
-
 .account-menu {
   position: relative;
   justify-self: start;
@@ -284,8 +278,9 @@ svg {
   place-items: center;
   width: 54px;
   height: 54px;
-  border: 1px solid var(--emphasis);
-  color: var(--emphasis);
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-ink);
   font: 700 1.9rem var(--amount-font);
 }
 
@@ -457,8 +452,11 @@ h1 {
   background: var(--surface);
 }
 
-.balance-card {
+.balance-card, .person-row {
   --balance-marker: var(--muted);
+}
+
+.balance-card {
   padding: 22px 27px 24px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -466,11 +464,11 @@ h1 {
   border-radius: var(--radius);
 }
 
-.balance-card[data-value-sign="1"] {
+.balance-card[data-value-sign="1"], .person-row[data-value-sign="1"] {
   --balance-marker: var(--avatar-rose);
 }
 
-.balance-card[data-value-sign="-1"] {
+.balance-card[data-value-sign="-1"], .person-row[data-value-sign="-1"] {
   --balance-marker: var(--avatar-teal);
 }
 
@@ -517,55 +515,9 @@ h1 {
   padding: 23px 24px;
 }
 
-.section-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.section-title h2 {
+.people-heading h2 {
   font-size: 1.1rem;
   font-weight: 780;
-}
-
-.section-icon {
-  width: 33px;
-  height: 33px;
-  border-radius: 4px;
-  color: var(--emphasis);
-  background: var(--pale);
-}
-
-.section-icon svg {
-  width: 17px;
-  height: 17px;
-}
-
-.payable-card .section-icon {
-  background: var(--avatar-rose-bg);
-  color: var(--avatar-rose);
-}
-
-.payable-card .row-amount strong {
-  color: var(--avatar-rose);
-}
-
-.receivable-card .section-icon {
-  background: var(--avatar-teal-bg);
-  color: var(--avatar-teal);
-}
-
-.receivable-card .row-amount strong {
-  color: var(--avatar-teal);
-}
-
-.zero-card .section-icon {
-  background: var(--quiet);
-  color: var(--muted);
-}
-
-.zero-card .row-amount strong {
-  color: var(--muted);
 }
 
 #add-form {
@@ -688,9 +640,6 @@ input::placeholder {
 
 .people-card {
   margin-top: 28px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
 }
 
 .people-heading {
@@ -708,13 +657,9 @@ input::placeholder {
 
 .list-header, .person-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto 44px;
   align-items: center;
   gap: 18px;
-}
-
-.list-header.editable, .person-list.editable .person-row {
-  grid-template-columns: minmax(0, 1fr) auto 44px;
 }
 
 .list-header {
@@ -808,6 +753,7 @@ input::placeholder {
 }
 
 .row-amount strong {
+  color: var(--balance-marker);
   font-family: var(--amount-font);
 }
 

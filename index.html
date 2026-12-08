@@ -87,42 +87,14 @@
                             <p class="balance-status" id="net-balance-status" hidden></p>
                         </div>
                     </section>
-                    <section class="panel people-card payable-card" aria-labelledby="people-title">
+                    <section class="people-card" aria-labelledby="people-title">
                         <div class="people-heading">
-                            <div class="section-title">
-                                <span class="section-icon"><i data-lucide="arrow-up-right"></i></span>
-                                <h2 id="people-title">債務狀況</h2>
-                            </div>
+                            <h2 id="people-title">債務狀況</h2>
                             <span class="list-count" id="list-count"></span>
                         </div>
                         <div class="list-header" id="list-header"><span>對象</span><span>欠款金額</span></div>
-                        <ul id="person-list" class="person-list" aria-label="各人的應付款項"></ul>
-                        <p class="empty" id="empty" hidden>目前沒有應付款項。</p>
-                    </section>
-                    <section
-                        class="panel people-card receivable-card"
-                        id="incoming-card"
-                        aria-labelledby="incoming-title"
-                        hidden
-                    >
-                        <div class="people-heading">
-                            <div class="section-title">
-                                <span class="section-icon"><i data-lucide="arrow-down-left"></i></span>
-                                <h2 id="incoming-title">對方欠我</h2>
-                            </div>
-                        </div>
-                        <div class="list-header editable"><span>對象</span><span>欠款金額</span></div>
-                        <ul id="incoming-list" class="person-list editable" aria-label="對方欠我的金額"></ul>
-                    </section>
-                    <section class="panel people-card zero-card" id="zero-card" aria-labelledby="zero-title" hidden>
-                        <div class="people-heading">
-                            <div class="section-title">
-                                <span class="section-icon"><i data-lucide="check"></i></span>
-                                <h2 id="zero-title">金額為 0</h2>
-                            </div>
-                        </div>
-                        <div class="list-header editable"><span>對象</span><span>欠款金額</span></div>
-                        <ul class="person-list editable" id="zero-list" aria-label="金額為 0 的人物"></ul>
+                        <ul id="person-list" class="person-list" aria-label="各人的欠款金額"></ul>
+                        <p class="empty" id="empty" hidden>目前沒有欠款紀錄。</p>
                     </section>
                 </div>
                 <div class="entry-view" id="add-view" hidden>
@@ -140,11 +112,11 @@
                                 <h2 id="selected-person-name">所選人物</h2>
                                 <p class="field-hint" id="selected-person-meta" hidden></p>
                                 <p class="entry-balance">
-                                    <span id="selected-balance-label"></span>
+                                    <span>目前餘額</span>
                                     <strong id="selected-balance"></strong>
                                 </p>
                             </div>
-                            <label for="amount">本次增減金額</label>
+                            <label for="amount">新增記錄</label>
                             <div class="amount-field">
                                 <span aria-hidden="true">NT$</span
                                 ><input
@@ -160,7 +132,7 @@
                                 />
                             </div>
                             <p class="field-hint" id="amount-hint">
-                                正數會增加目前餘額，負數會扣減。可輸入最多兩位小數或算式，例如 100 ÷ 8。
+                                這筆金額會加到目前餘額，負數會扣減。可輸入小數或算式，例如 (100 + 20) / 8。
                             </p>
                             <output class="amount-result" name="result" for="amount" hidden></output>
                             <div
@@ -335,17 +307,17 @@
             <button type="button" data-key="7">7</button>
             <button type="button" data-key="8">8</button>
             <button type="button" data-key="9">9</button>
-            <button type="button" class="key-operator" data-key="÷" aria-label="除">÷</button>
+            <button type="button" class="key-operator" data-key="/" aria-label="除">/</button>
             <button type="button" class="key-operator" data-key="(" aria-label="左括號">(</button>
             <button type="button" data-key="4">4</button>
             <button type="button" data-key="5">5</button>
             <button type="button" data-key="6">6</button>
-            <button type="button" class="key-operator" data-key="×" aria-label="乘">×</button>
+            <button type="button" class="key-operator" data-key="*" aria-label="乘">*</button>
             <button type="button" class="key-operator" data-key=")" aria-label="右括號">)</button>
             <button type="button" data-key="1">1</button>
             <button type="button" data-key="2">2</button>
             <button type="button" data-key="3">3</button>
-            <button type="button" class="key-operator" data-key="−" aria-label="減">−</button>
+            <button type="button" class="key-operator" data-key="-" aria-label="減">-</button>
             <button type="button" class="key-operator" data-key="delete" aria-label="退格">⌫</button>
             <button type="button" class="key-zero" data-key="0">0</button>
             <button type="button" data-key="." aria-label="小數點">.</button>
