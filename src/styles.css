@@ -411,6 +411,12 @@ h1 {
   min-width: 0;
 }
 
+.entry-person-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .entry-person h2 {
   font-size: 1.2rem;
 }

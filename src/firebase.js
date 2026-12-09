@@ -40,6 +40,7 @@ export async function connectFirebase(config) {
     const people = (uid) => collection(db, 'users', uid, 'people');
     const bindings = (uid) => collection(db, 'users', uid, 'sharedPeople');
     const recentPeople = (uid) => collection(db, 'users', uid, 'recentPeople');
+    const contactNames = (uid) => collection(db, 'users', uid, 'contactNames');
     const shares = collection(db, 'sharedDebts');
     const invitation = (id) => doc(db, 'shareInvitations', id);
 
@@ -49,15 +50,23 @@ export async function connectFirebase(config) {
         const sharing = emailVerified && email ? or(members, where('targetEmail', '==', googleEmail(email))) : members;
         let own;
         let shared;
+        let contacts;
         let sharedUnavailable = false;
         const retiring = new Set();
         let watching = true;
         const options = {includeMetadataChanges: true};
         const notify = () => {
-            if (!own || (!shared && !sharedUnavailable)) return;
+            if (!own || contacts === undefined || (!shared && !sharedUnavailable)) return;
             const entries = own.docs.map((item) => ({...item.data(), id: item.id, kind: 'virtual'}));
-            if (shared) entries.push(...shared.docs.map((item) => ({...item.data(), id: item.id, kind: 'shared'})));
-            const fromCache = own.metadata.fromCache || Boolean(shared?.metadata.fromCache);
+            if (shared) {
+                const names = new Map(contacts?.docs.map((item) => [item.id, item.data().person]));
+                for (const item of shared.docs) {
+                    const entry = item.data();
+                    entries.push({...entry, id: item.id, kind: 'shared', contactName: names.get(entry.ownerUid)});
+                }
+            }
+            const fromCache =
+                own.metadata.fromCache || Boolean(shared?.metadata.fromCache || contacts?.metadata.fromCache);
             callback(
                 entries.filter(({amount}) => amount !== 0),
                 fromCache,
@@ -99,12 +108,24 @@ export async function connectFirebase(config) {
                 notify();
             }
         );
+        const stopContacts = onSnapshot(
+            contactNames(uid),
+            options,
+            (snapshot) => {
+                contacts = snapshot;
+            },
+            () => {
+                contacts = null;
+                notify();
+            }
+        );
         const stopSync = onSnapshotsInSync(db, notify);
         return () => {
             watching = false;
             stopSync();
             stopOwn();
             stopShared();
+            stopContacts();
         };
     }
 
@@ -161,6 +182,31 @@ export async function connectFirebase(config) {
             if (current && current.amount !== 0) throw new Error('person-exists');
             transaction.set(reference, {person: current?.person ?? name, amount});
             return reference.id;
+        });
+    }
+
+    async function renamePerson(uid, entry, name) {
+        const person = personName(name);
+        if (!person || person.length > 40) throw new Error('invalid-entry');
+        const shared = entry.kind === 'shared';
+        const reference = doc(shared ? shares : people(uid), entry.id);
+        const replacement = shared ? reference : doc(people(uid), await personKey(person));
+        return runTransaction(db, async (transaction) => {
+            const current = (await transaction.get(reference)).data();
+            if (!current || current.amount === 0) throw new Error('amount-changed');
+
+            if (shared) {
+                if (current.targetEmail !== entry.targetEmail) throw new Error('recipient-changed');
+                if (current.ownerUid === uid) transaction.update(reference, {person});
+                else transaction.set(doc(contactNames(uid), current.ownerUid), {person});
+            } else if (replacement.id === reference.id) {
+                transaction.update(reference, {person});
+            } else {
+                if ((await transaction.get(replacement)).exists()) throw new Error('person-exists');
+                transaction.set(replacement, {person, amount: current.amount});
+                transaction.delete(reference);
+            }
+            return replacement.id;
         });
     }
 
@@ -314,6 +360,7 @@ export async function connectFirebase(config) {
         watch,
         watchRecent,
         createPerson,
+        renamePerson,
         bindPerson,
         adjustAmount,
         correctAmount,

@@ -122,9 +122,14 @@ service cloud.firestore {
 
     match /users/{uid}/people/{id} {
       allow read, delete: if isGoogleAccount(uid);
-      allow create: if isGoogleAccount(uid) && validPerson(id);
-      allow update: if isGoogleAccount(uid)
-        && validPerson(id) && request.resource.data.person == resource.data.person;
+      allow create, update: if isGoogleAccount(uid) && validPerson(id);
+    }
+
+    match /users/{uid}/contactNames/{id} {
+      allow read, delete: if isGoogleAccount(uid);
+      allow create, update: if isGoogleAccount(uid)
+        && request.resource.data.keys().hasOnly(['person'])
+        && validName(request.resource.data.person);
     }
 
     match /users/{uid}/sharedPeople/{id} {
@@ -170,6 +175,9 @@ service cloud.firestore {
       allow update: if (canAccessShare(resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['amount'])
           && validAmount(request.resource.data.amount))
+        || (isGoogleAccount(resource.data.ownerUid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['person'])
+          && validName(request.resource.data.person))
         || acceptsShare(id) || changesRecipient(id);
       allow delete: if isGoogleAccount(resource.data.ownerUid) || closesShare(resource.data, id);
     }
