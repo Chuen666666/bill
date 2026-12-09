@@ -61,10 +61,6 @@
                             </button>
                         </div>
                     </details>
-                    <nav class="book-nav" aria-label="帳本導覽">
-                        <a class="nav-link" id="overview-link" href="#overview" aria-current="page">總覽</a>
-                        <a class="nav-link" id="add-link" href="#add">新增記錄</a>
-                    </nav>
                     <button
                         class="button secondary theme-toggle"
                         id="theme-toggle"
@@ -79,7 +75,12 @@
             <main class="frame" id="ledger-main" hidden>
                 <div class="notice" id="data-notice" role="status" hidden></div>
                 <div id="overview-view">
-                    <div class="page-heading"><h1>欠款總覽</h1></div>
+                    <div class="page-heading">
+                        <h1>欠款總覽</h1>
+                        <a class="button primary" id="open-add" href="#add">
+                            <i data-lucide="plus" aria-hidden="true"></i> 新增記錄
+                        </a>
+                    </div>
                     <section class="balance-card" id="net-balance-card" aria-labelledby="balance-label">
                         <div class="balance-content">
                             <h2 id="balance-label">欠款淨額</h2>
@@ -98,7 +99,10 @@
                     </section>
                 </div>
                 <div class="entry-view" id="add-view" hidden>
-                    <div class="page-heading"><h1>新增記錄</h1></div>
+                    <div class="page-heading">
+                        <h1 id="add-title" tabindex="-1">新增記錄</h1>
+                        <a class="button secondary" href="#overview">返回總覽</a>
+                    </div>
                     <div class="person-picker">
                         <div class="person-strip" id="person-strip" role="group" aria-label="欠款對象">
                             <button class="person-choice new-person" id="new-person-button" type="button">
