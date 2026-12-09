@@ -63,7 +63,11 @@ service cloud.firestore {
     }
 
     function memberOfShare() {
-      return signedInWithGoogle() && request.auth.uid in resource.data.members;
+      return signedInWithGoogle() && request.auth.uid in resource.data.get('members', []);
+    }
+
+    function canAccessShare() {
+      return memberOfShare() || usesEmail(resource.data.get('targetEmail', ''));
     }
 
     function acceptsShare(id) {
@@ -127,9 +131,9 @@ service cloud.firestore {
     }
 
     match /sharedDebts/{id} {
-      allow read: if memberOfShare();
+      allow read: if canAccessShare();
       allow create: if validShare(id);
-      allow update: if (memberOfShare()
+      allow update: if (canAccessShare()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['amount'])
           && validAmount(request.resource.data.amount))
         || acceptsShare(id) || changesRecipient(id);

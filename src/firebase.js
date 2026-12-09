@@ -18,17 +18,8 @@ export async function connectFirebase(config) {
         persistence: [indexedDBLocalPersistence, browserLocalPersistence]
     });
     auth.languageCode = 'zh-TW';
-    const {
-        collection,
-        doc,
-        getDocFromServer,
-        getFirestore,
-        onSnapshot,
-        onSnapshotsInSync,
-        query,
-        runTransaction,
-        where
-    } = await import('firebase/firestore');
+    const {collection, doc, getFirestore, onSnapshot, onSnapshotsInSync, or, query, runTransaction, where} =
+        await import('firebase/firestore');
     const db = getFirestore(app);
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({prompt: 'select_account'});
@@ -38,7 +29,10 @@ export async function connectFirebase(config) {
     const shares = collection(db, 'sharedDebts');
     const invitation = (id) => doc(db, 'shareInvitations', id);
 
-    function watch(uid, callback, onError) {
+    function watch(user, callback, onError) {
+        const {uid, email, emailVerified} = user;
+        const members = where('members', 'array-contains', uid);
+        const sharing = emailVerified && email ? or(members, where('targetEmail', '==', googleEmail(email))) : members;
         let own;
         let shared;
         let sharedUnavailable = false;
@@ -58,7 +52,7 @@ export async function connectFirebase(config) {
             onError
         );
         const stopShared = onSnapshot(
-            query(shares, where('members', 'array-contains', uid)),
+            query(shares, sharing),
             options,
             (snapshot) => {
                 shared = snapshot;
@@ -88,7 +82,7 @@ export async function connectFirebase(config) {
         });
     }
 
-    async function invitePerson(account, {person, email, entry}) {
+    async function bindPerson(account, {person, email, entry}) {
         const ownerUid = account.uid;
         const ownerEmail = googleEmail(account.email ?? '');
         const targetEmail = googleEmail(email);
@@ -190,25 +184,6 @@ export async function connectFirebase(config) {
         });
     }
 
-    async function getInvite(id) {
-        const snapshot = await getDocFromServer(invitation(id));
-        if (!snapshot.exists()) throw new Error('share-missing');
-        return snapshot.data();
-    }
-
-    function acceptInvite(uid, id) {
-        return runTransaction(db, async (transaction) => {
-            const reference = invitation(id);
-            const invite = (await transaction.get(reference)).data();
-            if (!invite || invite.ownerUid === uid || (invite.acceptedBy && invite.acceptedBy !== uid)) {
-                throw new Error('share-missing');
-            }
-            if (invite.acceptedBy === uid) return;
-            transaction.update(reference, {acceptedBy: uid});
-            transaction.update(doc(shares, id), {members: [invite.ownerUid, uid]});
-        });
-    }
-
     return {
         onAccount: (callback) => onAuthStateChanged(auth, callback),
         signIn: () => signInWithPopup(auth, provider, browserPopupRedirectResolver),
@@ -216,12 +191,10 @@ export async function connectFirebase(config) {
         updateNickname: (user, displayName) => updateProfile(user, {displayName}),
         watch,
         createPerson,
-        invitePerson,
+        bindPerson,
         adjustAmount,
         correctAmount,
         changeRecipient,
-        unlink,
-        getInvite,
-        acceptInvite
+        unlink
     };
 }

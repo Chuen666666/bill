@@ -99,11 +99,22 @@
                 </div>
                 <div class="entry-view" id="add-view" hidden>
                     <div class="page-heading"><h1>新增記錄</h1></div>
-                    <div class="person-strip" role="group" aria-label="欠款對象">
-                        <button class="person-choice new-person" id="new-person-button" type="button">
-                            <span class="avatar" aria-hidden="true"><i data-lucide="plus"></i></span> 新增人物
+                    <div class="person-picker">
+                        <div class="person-strip" id="person-strip" role="group" aria-label="欠款對象">
+                            <button class="person-choice new-person" id="new-person-button" type="button">
+                                <span class="avatar" aria-hidden="true"><i data-lucide="plus"></i></span> 新增人物
+                            </button>
+                            <div class="person-choices" id="person-choices"></div>
+                        </div>
+                        <button
+                            class="person-scroll"
+                            id="person-scroll"
+                            type="button"
+                            aria-controls="person-strip"
+                            hidden
+                        >
+                            <span id="person-scroll-label">向右滑看更多人物</span><span aria-hidden="true">→</span>
                         </button>
-                        <div class="person-choices" id="person-choices"></div>
                     </div>
                     <div class="panel input-card">
                         <p class="field-hint" id="person-prompt" hidden></p>
@@ -261,21 +272,16 @@
                         required
                     />
                     <p class="form-error" role="alert" hidden></p>
-                    <div class="dialog-actions"><button class="button primary" type="submit">建立邀請</button></div>
+                    <div class="dialog-actions"><button class="button primary" type="submit">綁定帳號</button></div>
                 </form>
                 <div id="sharing-status" hidden>
                     <p id="sharing-description"></p>
-                    <div id="sharing-url">
-                        <label for="invite-url">邀請連結</label>
-                        <input id="invite-url" type="url" readonly />
-                    </div>
                     <p class="form-error" role="alert" hidden></p>
                     <div class="dialog-actions">
                         <button class="button secondary" id="change-recipient-button" type="button">
                             更換 Google 帳號
                         </button>
-                        <button class="button secondary" id="unlink-button" type="button">取消邀請</button>
-                        <button class="button primary" id="copy-invite" type="button">複製連結</button>
+                        <button class="button secondary" id="unlink-button" type="button">解除共享</button>
                     </div>
                 </div>
                 <form id="change-recipient-form" hidden>
@@ -290,7 +296,7 @@
                         required
                     />
                     <p class="field-hint" id="change-recipient-hint">
-                        原帳號會失去存取權。新帳號接受邀請後，就能共同編輯原本的金額。
+                        原帳號會失去存取權。對方用新的 Google 帳號登入，即可查看及編輯原本的金額。
                     </p>
                     <p class="form-error" role="alert" hidden></p>
                     <div class="dialog-actions">
@@ -299,20 +305,10 @@
                     </div>
                 </form>
             </dialog>
-            <dialog id="receive-invite" aria-labelledby="receive-title">
-                <div class="dialog-header">
-                    <h2 id="receive-title">共享欠款邀請</h2>
-                    <button class="icon-button" data-close type="button" aria-label="關閉">
-                        <i data-lucide="x"></i>
-                    </button>
-                </div>
-                <p id="receive-description" role="status"></p>
-                <p class="form-error" role="alert" hidden></p>
-                <div class="dialog-actions">
-                    <button class="button primary" id="accept-invite" type="button" hidden>接受邀請</button>
-                </div>
-            </dialog>
-            <div class="toast" id="toast" role="status" hidden></div>
+            <div id="toast-host" role="status">
+                <span class="toast-announcement" id="toast-announcement"></span>
+                <div class="toast" id="toast" inert hidden></div>
+            </div>
         </div>
         <template id="amount-keypad">
             <button type="button" data-key="7">7</button>

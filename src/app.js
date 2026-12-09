@@ -26,7 +26,10 @@ const configured = Object.values(config).every((value) => value?.trim());
 const byId = (id) => document.getElementById(id);
 const addForm = byId('add-form');
 const entrySharingButton = byId('entry-sharing');
+const personStrip = byId('person-strip');
+const personScroll = byId('person-scroll');
 const personChoices = byId('person-choices');
+const mobilePicker = window.matchMedia('(max-width: 720px), (pointer: coarse)');
 const personForm = byId('person-form');
 const personDialog = byId('person-dialog');
 const targetEmail = byId('target-email');
@@ -34,6 +37,9 @@ const editForm = byId('edit-form');
 const editDialog = byId('edit');
 const authView = byId('auth-view');
 const appView = byId('app-view');
+const toastElement = byId('toast');
+const toastHost = byId('toast-host');
+const toastAnnouncement = byId('toast-announcement');
 const ledgerMain = byId('ledger-main');
 const accountMenu = byId('account-menu');
 const accountTrigger = byId('account-trigger');
@@ -65,7 +71,6 @@ let account;
 let unsubscribe;
 let authState = configured ? 'checking' : 'unconfigured';
 let signingIn = false;
-let invitationSignIn = false;
 let people = [];
 let phase = 'signed-out';
 let notice = '';
@@ -90,10 +95,6 @@ const sharing = setupSharing({
         selectedPersonId = entry.id;
         renderPersonSelection();
     },
-    askToSignIn: (invited) => {
-        invitationSignIn = invited;
-        renderAuth();
-    },
     setError,
     toast,
     writeMessage
@@ -105,12 +106,26 @@ function setError(container, message = '') {
     error.hidden = !message;
 }
 
-function toast(message) {
-    const element = byId('toast');
+function clearToast() {
     window.clearTimeout(toastTimer);
-    element.textContent = message;
-    element.hidden = false;
-    toastTimer = window.setTimeout(() => (element.hidden = true), 4500);
+    toastElement.hidden = true;
+    toastElement.classList.remove('is-leaving');
+    toastElement.textContent = '';
+    toastAnnouncement.textContent = '';
+}
+
+function toast(message) {
+    window.clearTimeout(toastTimer);
+    const host = document.querySelector('dialog[open]') ?? appView;
+    if (toastHost.parentElement !== host) host.append(toastHost);
+    toastElement.classList.remove('is-leaving');
+    toastElement.textContent = message;
+    toastAnnouncement.textContent = message;
+    toastElement.hidden = false;
+    toastTimer = window.setTimeout(() => {
+        toastElement.classList.add('is-leaving');
+        toastTimer = window.setTimeout(clearToast, 350);
+    }, 4150);
 }
 
 function labelAvatar(avatar, name, index) {
@@ -129,7 +144,7 @@ function rowFor(entry, index) {
     const typeLabel = row.querySelector('.entry-kind-label');
     const shared = entry.kind === 'shared';
     typeLabel.classList.toggle('shared-label', shared);
-    typeLabel.textContent = shared ? (entry.members.length > 1 ? '共享' : '待接受邀請') : '虛擬人物';
+    typeLabel.textContent = shared ? '共享' : '虛擬人物';
     const amount = amountForViewer(entry);
     row.dataset.valueSign = String(Math.sign(amount));
     row.querySelector('strong').textContent = signedNumber.format(amount);
@@ -162,7 +177,7 @@ function authMessage() {
     if (authState === 'unconfigured') return '此站尚未啟用 Google 登入。';
     if (authState === 'error') return 'Google 登入暫時無法使用，請重新載入後再試。';
     if (signingIn) return '正在登入…';
-    return invitationSignIn ? '請使用受邀的 Google 帳號登入。' : '';
+    return '';
 }
 
 function renderAuth() {
@@ -176,6 +191,14 @@ function renderAuth() {
 
 function otherEmailFor(entry) {
     return isSharedByOther(entry, account?.uid) ? entry.ownerEmail : entry.targetEmail;
+}
+
+function renderPersonScroll() {
+    const distance = personStrip.scrollWidth - personStrip.clientWidth;
+    const atEnd = distance - personStrip.scrollLeft <= 1;
+    personScroll.hidden = !mobilePicker.matches || !personStrip.clientWidth || distance <= 1;
+    personScroll.dataset.atEnd = String(atEnd);
+    byId('person-scroll-label').textContent = atEnd ? '回到最前面' : '向右滑看更多人物';
 }
 
 function renderPersonSelection() {
@@ -293,9 +316,7 @@ function accountChanged(user) {
         addForm.reset();
         renderAmountPreview(addForm);
         setError(addForm);
-        window.clearTimeout(toastTimer);
-        byId('toast').textContent = '';
-        byId('toast').hidden = true;
+        clearToast();
     }
     account = user;
     renderAccountName();
@@ -312,14 +333,13 @@ function accountChanged(user) {
         phase = 'signed-out';
         notice = '';
         render();
-        sharing.syncInvite();
         return;
     }
     phase = 'loading';
     notice = '正在載入你的帳本…';
     render();
     unsubscribe = firebase.watch(
-        user.uid,
+        user,
         (entries, fromCache, unavailable) => {
             if (account?.uid !== user.uid || (fromCache && phase !== 'ready')) return;
             people = entries;
@@ -337,7 +357,6 @@ function accountChanged(user) {
             render();
         }
     );
-    sharing.syncInvite();
 }
 
 function loginMessage(error) {
@@ -353,8 +372,8 @@ function writeMessage(error) {
     if (error.message === 'person-exists') return '這位人物已存在，請直接從新增記錄的清單選擇。';
     if (error.message === 'same-recipient') return '請輸入不同的 Google 信箱。';
     if (error.message === 'recipient-changed') return '共享帳號已更新，請重新開啟共享設定。';
-    if (error.message === 'share-missing') return '這筆共享欠款或邀請已失效。';
-    if (error.code === 'permission-denied') return '目前無法存取這筆共享欠款或邀請。';
+    if (error.message === 'share-missing') return '這筆共享欠款已失效。';
+    if (error.code === 'permission-denied') return '目前無法存取這筆共享欠款。';
     return '儲存失敗，請確認連線後再試。';
 }
 
@@ -390,6 +409,19 @@ function selectPerson(id) {
 personChoices.addEventListener('click', (event) => {
     const id = event.target.closest('[data-person-id]')?.dataset.personId;
     if (id) selectPerson(id);
+});
+personStrip.addEventListener('scroll', renderPersonScroll, {passive: true});
+mobilePicker.addEventListener('change', renderPersonScroll);
+const personStripObserver = new ResizeObserver(renderPersonScroll);
+personStripObserver.observe(personStrip);
+personStripObserver.observe(personChoices);
+personScroll.addEventListener('click', () => {
+    const atEnd = personScroll.dataset.atEnd === 'true';
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    personStrip.scrollTo({
+        left: atEnd ? 0 : personStrip.scrollLeft + personStrip.clientWidth * 0.8,
+        behavior: reducedMotion ? 'instant' : 'smooth'
+    });
 });
 entrySharingButton.addEventListener('click', () => {
     const entry = selectedPerson();
@@ -428,13 +460,13 @@ personForm.addEventListener('submit', async (event) => {
     }
     button.disabled = true;
     try {
-        const shared = wantsSharing ? await firebase.invitePerson(user, {person, email: targetEmail.value}) : null;
+        const shared = wantsSharing ? await firebase.bindPerson(user, {person, email: targetEmail.value}) : null;
         const id = shared?.id ?? (await firebase.createPerson(user.uid, person));
         if (account?.uid !== user.uid) return;
         selectPerson(id);
         personDialog.close();
-        toast('已新增 ' + person + '。');
         if (shared) sharing.show(shared);
+        toast('已新增 ' + person + '。');
     } catch (error) {
         if (account?.uid === user.uid && personDialog.open) setError(personForm, writeMessage(error));
     } finally {
@@ -616,6 +648,13 @@ googleButton.addEventListener('click', async () => {
 document.querySelectorAll('[data-close]').forEach((button) => {
     button.addEventListener('click', () => button.closest('dialog').close());
 });
+document.addEventListener(
+    'close',
+    (event) => {
+        if (toastHost.parentElement === event.target) appView.append(toastHost);
+    },
+    true
+);
 
 function syncNavigation() {
     const adding = window.location.hash === '#add';
@@ -645,6 +684,5 @@ if (configured) {
         .catch(() => {
             authState = 'error';
             render();
-            sharing.syncInvite();
         });
-} else sharing.syncInvite();
+}
