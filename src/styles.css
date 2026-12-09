@@ -109,15 +109,14 @@ svg {
 
 .topbar-inner {
   min-height: 64px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 16px;
 }
 
 .account-menu {
   position: relative;
-  justify-self: start;
 }
 
 .account-trigger {
@@ -181,33 +180,6 @@ svg {
   color: var(--muted);
 }
 
-.book-nav {
-  display: flex;
-  gap: 12px;
-}
-
-.nav-link {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 46px;
-  padding: 8px 16px;
-  border-bottom: 2px solid transparent;
-  color: var(--muted);
-  text-decoration: none;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.nav-link:hover {
-  background: var(--hover);
-}
-
-.nav-link[aria-current="page"] {
-  border-bottom-color: var(--emphasis);
-  color: var(--emphasis);
-}
-
 .button {
   display: inline-flex;
   align-items: center;
@@ -227,7 +199,6 @@ svg {
 }
 
 .theme-toggle {
-  justify-self: end;
   width: 44px;
   padding: 0;
 }
@@ -304,7 +275,16 @@ main.frame {
 }
 
 .page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 26px;
+}
+
+.page-heading .button {
+  text-decoration: none;
 }
 
 h1, h2, p {
@@ -963,25 +943,6 @@ dialog input {
     width: calc(100% - 36px);
   }
 
-  .topbar-inner {
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 8px 12px;
-    padding-block: 10px 8px;
-  }
-
-  .book-nav {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-
-  .nav-link {
-    flex: 1;
-  }
-
-  .toast {
-    top: max(14vh, calc(116px + env(safe-area-inset-top, 0px)));
-  }
-
   main.frame {
     padding-block: 30px calc(40px + env(safe-area-inset-bottom, 0px));
   }
@@ -1014,10 +975,6 @@ dialog input {
 @media (max-width: 400px) {
   .frame {
     width: calc(100% - 24px);
-  }
-
-  .topbar-inner {
-    gap: 8px;
   }
 
   dialog {
