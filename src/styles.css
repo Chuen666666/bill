@@ -329,11 +329,32 @@ h1 {
   gap: 8px;
 }
 
+.person-picker {
+  margin-bottom: 14px;
+}
+
 .person-strip {
   overflow-x: auto;
   scrollbar-width: thin;
   padding: 4px 4px 9px;
-  margin-bottom: 14px;
+}
+
+.person-scroll {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  margin-inline-start: auto;
+  padding: 3px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--emphasis);
+  font-size: .875rem;
+  font-weight: 700;
+}
+
+.person-scroll[data-at-end="true"] span:last-child {
+  transform: rotate(180deg);
 }
 
 .person-choice {
@@ -856,15 +877,47 @@ dialog input {
   margin-top: 22px;
 }
 
+.toast-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  white-space: nowrap;
+}
+
 .toast {
   position: fixed;
-  right: max(20px, env(safe-area-inset-right, 0px));
-  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-  max-width: calc(100% - 40px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
-  padding: 11px 15px;
+  z-index: 5;
+  top: max(14vh, calc(76px + env(safe-area-inset-top, 0px)));
+  left: max(12px, env(safe-area-inset-left, 0px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+  width: max-content;
+  max-width: min(28rem, calc(100% - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  margin: 0 auto;
+  padding: 12px 18px;
   border-radius: var(--radius);
   color: var(--accent-ink);
   background: var(--accent);
+  box-shadow: 0 6px 18px rgba(17, 31, 23, .22);
+  text-align: center;
+  overflow-wrap: anywhere;
+  transition: opacity .35s ease, transform .35s ease;
+}
+
+.toast.is-leaving {
+  opacity: 0;
+  transform: translateY(-14px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    transition: none;
+  }
+
+  .toast.is-leaving {
+    transform: none;
+  }
 }
 
 @media (max-width: 720px) {
@@ -885,6 +938,10 @@ dialog input {
 
   .nav-link {
     flex: 1;
+  }
+
+  .toast {
+    top: max(14vh, calc(116px + env(safe-area-inset-top, 0px)));
   }
 
   main.frame {
