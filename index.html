@@ -132,15 +132,25 @@
                                         <strong id="selected-balance"></strong>
                                     </p>
                                 </div>
-                                <button
-                                    class="button secondary"
-                                    id="entry-sharing"
-                                    type="button"
-                                    aria-haspopup="dialog"
-                                    hidden
-                                >
-                                    綁定 Google 帳號
-                                </button>
+                                <div class="entry-person-actions">
+                                    <button
+                                        class="button secondary"
+                                        id="entry-rename"
+                                        type="button"
+                                        aria-haspopup="dialog"
+                                    >
+                                        改名
+                                    </button>
+                                    <button
+                                        class="button secondary"
+                                        id="entry-sharing"
+                                        type="button"
+                                        aria-haspopup="dialog"
+                                        hidden
+                                    >
+                                        綁定 Google 帳號
+                                    </button>
+                                </div>
                             </div>
                             <label for="amount">新增記錄</label>
                             <div class="amount-field">
@@ -268,10 +278,30 @@
                     <div class="amount-keypad" data-amount-keypad role="group" aria-label="金額鍵盤" hidden></div>
                     <p class="form-error" role="alert" hidden></p>
                     <div class="dialog-actions">
+                        <button class="button secondary" id="edit-rename" type="button" aria-haspopup="dialog">
+                            改名
+                        </button>
                         <button class="button secondary" id="edit-sharing" type="button" hidden>
                             綁定 Google 帳號
                         </button>
                         <button class="button primary" type="submit">儲存金額</button>
+                    </div>
+                </form>
+            </dialog>
+            <dialog id="rename-person" aria-labelledby="rename-person-title">
+                <form id="rename-person-form">
+                    <div class="dialog-header">
+                        <h2 id="rename-person-title">人物改名</h2>
+                        <button class="icon-button" data-close type="button" aria-label="關閉">
+                            <i data-lucide="x"></i>
+                        </button>
+                    </div>
+                    <label for="rename-person-name">帳本顯示名稱</label>
+                    <input id="rename-person-name" name="person" type="text" maxlength="40" required />
+                    <p class="form-error" role="alert" hidden></p>
+                    <div class="dialog-actions">
+                        <button class="button secondary" data-close type="button">取消</button>
+                        <button class="button primary" type="submit">儲存名稱</button>
                     </div>
                 </form>
             </dialog>

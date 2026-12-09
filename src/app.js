@@ -26,6 +26,7 @@ const config = {
 const configured = Object.values(config).every((value) => value?.trim());
 const byId = (id) => document.getElementById(id);
 const addForm = byId('add-form');
+const entryRenameButton = byId('entry-rename');
 const entrySharingButton = byId('entry-sharing');
 const personStrip = byId('person-strip');
 const personScroll = byId('person-scroll');
@@ -38,6 +39,8 @@ const recentSection = byId('recent-people');
 const recentList = byId('recent-people-list');
 const editForm = byId('edit-form');
 const editDialog = byId('edit');
+const renameForm = byId('rename-person-form');
+const renameDialog = byId('rename-person');
 const authView = byId('auth-view');
 const appView = byId('app-view');
 const toastElement = byId('toast');
@@ -83,6 +86,7 @@ let notice = '';
 let snapshotFromCache = false;
 let sharedUnavailable = false;
 let editing;
+let renaming;
 let selectedPersonId = '';
 let rosterKey = '';
 let toastTimer;
@@ -91,20 +95,13 @@ const connected = () => navigator.onLine && !snapshotFromCache && phase === 'rea
 const canManageSharing = () => connected() && !sharedUnavailable;
 const amountForViewer = (entry) => relativeAmount(entry, account?.uid);
 const selectedPerson = () => people.find(({id}) => id === selectedPersonId);
-const labelFor = (entry) => (isSharedByOther(entry, account?.uid) ? entry.ownerName : entry.person);
+const labelFor = (entry) =>
+    isSharedByOther(entry, account?.uid) ? (entry.contactName ?? entry.ownerName) : entry.person;
 const sharing = setupSharing({
     account: () => account,
     service: () => firebase,
     canManage: canManageSharing,
-    onBind: (original, entry) => {
-        if (selectedPersonId !== original.id) return;
-        if (!entry) {
-            selectPerson('');
-            return;
-        }
-        selectedPersonId = entry.id;
-        renderPersonSelection();
-    },
+    onBind: (original, entry) => followSelection(original.id, entry?.id),
     setError,
     toast,
     writeMessage
@@ -163,7 +160,7 @@ function rowFor(entry, index) {
         button.className = 'icon-button edit-button';
         button.type = 'button';
         button.disabled = !navigator.onLine || snapshotFromCache;
-        button.setAttribute('aria-label', '修正 ' + name + ' 的金額');
+        button.setAttribute('aria-label', '編輯 ' + name);
         button.innerHTML = '<i data-lucide="pen-line"></i>';
         button.addEventListener('click', () => openEditor(entry));
         row.append(button);
@@ -223,6 +220,7 @@ function renderPersonSelection() {
     meta.textContent = email ?? '';
     meta.hidden = !email;
     byId('selected-balance').textContent = entry ? 'NT$ ' + signedNumber.format(amountForViewer(entry)) : '';
+    entryRenameButton.disabled = !connected();
     entrySharingButton.hidden = !entry || isSharedByOther(entry, account?.uid);
     entrySharingButton.disabled = !canManageSharing();
     entrySharingButton.textContent = entry?.kind === 'shared' ? '更換 Google 帳號' : '綁定 Google 帳號';
@@ -337,6 +335,16 @@ function openEditor(entry) {
     byId('new-amount').select();
 }
 
+function openRename(entry) {
+    if (!entry || !account) return;
+    renaming = entry;
+    const input = renameForm.elements.person;
+    input.value = labelFor(entry);
+    setError(renameForm);
+    renameDialog.showModal();
+    input.select();
+}
+
 function renderAccountName() {
     byId('account-name').textContent = account?.displayName || account?.email || '';
 }
@@ -351,6 +359,9 @@ function accountChanged(user) {
         nicknameForm.reset();
         setError(nicknameForm);
         editDialog.close();
+        renameDialog.close();
+        renameForm.reset();
+        setError(renameForm);
         personDialog.close();
         personForm.reset();
         renderAmountPreview(personForm);
@@ -358,6 +369,7 @@ function accountChanged(user) {
         setError(personForm);
         sharing.reset();
         editing = undefined;
+        renaming = undefined;
         selectedPersonId = '';
         editForm.reset();
         renderAmountPreview(editForm);
@@ -457,6 +469,15 @@ function selectPerson(id) {
     renderPersonSelection();
 }
 
+function followSelection(previousId, nextId) {
+    if (selectedPersonId !== previousId) return;
+    if (!nextId) selectPerson('');
+    else {
+        selectedPersonId = nextId;
+        renderPersonSelection();
+    }
+}
+
 personChoices.addEventListener('click', (event) => {
     const id = event.target.closest('[data-person-id]')?.dataset.personId;
     if (id) selectPerson(id);
@@ -479,6 +500,7 @@ entrySharingButton.addEventListener('click', () => {
     if (!entry || !canManageSharing() || isSharedByOther(entry, account?.uid)) return;
     sharing.show(entry, {changeRecipient: entry.kind === 'shared'});
 });
+entryRenameButton.addEventListener('click', () => openRename(selectedPerson()));
 syncEntryKind();
 
 byId('new-person-button').addEventListener('click', () => {
@@ -602,6 +624,36 @@ byId('edit-sharing').addEventListener('click', () => {
     if (!account || !editing || isSharedByOther(editing, account.uid)) return;
     editDialog.close();
     sharing.show(editing);
+});
+
+byId('edit-rename').addEventListener('click', () => {
+    if (!account || !editing) return;
+    editDialog.close();
+    openRename(editing);
+});
+
+renameForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const user = account;
+    const entry = renaming;
+    const button = event.submitter;
+    if (!user || !entry || button.disabled) return;
+    const name = personName(renameForm.elements.person.value);
+    if (!name || name.length > 40) return setError(renameForm, '請輸入 1 到 40 個字元的名稱。');
+    if (!connected()) return setError(renameForm, '恢復連線後即可儲存人物名稱。');
+    setError(renameForm);
+    button.disabled = true;
+    try {
+        const id = await firebase.renamePerson(user.uid, entry, name);
+        if (account !== user) return;
+        followSelection(entry.id, id);
+        if (renaming === entry) renameDialog.close();
+        toast('已將人物改名為 ' + name + '。');
+    } catch (error) {
+        if (account === user && renaming === entry && renameDialog.open) setError(renameForm, writeMessage(error));
+    } finally {
+        button.disabled = false;
+    }
 });
 
 editForm.addEventListener('submit', async (event) => {
