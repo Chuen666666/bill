@@ -21,7 +21,9 @@ export async function connectFirebase(config) {
     const {
         collection,
         doc,
+        getDocsFromServer,
         getFirestore,
+        limit,
         onSnapshot,
         onSnapshotsInSync,
         or,
@@ -106,6 +108,24 @@ export async function connectFirebase(config) {
         };
     }
 
+    async function removeExpiredRecentPeople(roster, cutoff) {
+        const batchSize = 100;
+        const expired = query(roster, where('settledAt', '<=', cutoff), limit(batchSize));
+        const cutoffTime = cutoff.getTime();
+        let batch;
+        do {
+            batch = await getDocsFromServer(expired);
+            if (batch.empty) return;
+            await runTransaction(db, async (transaction) => {
+                // A person can be added and settled again under the same document ID.
+                const current = await Promise.all(batch.docs.map(({ref}) => transaction.get(ref)));
+                for (const record of current) {
+                    if (record.get('settledAt')?.toMillis() <= cutoffTime) transaction.delete(record.ref);
+                }
+            });
+        } while (batch.size === batchSize);
+    }
+
     function watchRecent(uid, callback, onError) {
         const cutoff = new Date();
         const day = cutoff.getDate();
@@ -113,12 +133,20 @@ export async function connectFirebase(config) {
         cutoff.setMonth(cutoff.getMonth() - 6);
         const lastDay = new Date(cutoff.getFullYear(), cutoff.getMonth() + 1, 0).getDate();
         cutoff.setDate(Math.min(day, lastDay));
-        const recent = query(recentPeople(uid), where('settledAt', '>=', cutoff), orderBy('settledAt', 'desc'));
+        const roster = recentPeople(uid);
+        const recent = query(roster, where('settledAt', '>', cutoff), orderBy('settledAt', 'desc'));
+        let cleanupStarted = false;
         return onSnapshot(
             recent,
             {includeMetadataChanges: true},
             (snapshot) => {
-                if (!snapshot.metadata.fromCache) callback(snapshot.docs.map((item) => item.data()));
+                if (snapshot.metadata.fromCache) return;
+                callback(snapshot.docs.map((item) => item.data()));
+                if (cleanupStarted) return;
+                cleanupStarted = true;
+                removeExpiredRecentPeople(roster, cutoff).catch(() => {
+                    cleanupStarted = false;
+                });
             },
             onError
         );
