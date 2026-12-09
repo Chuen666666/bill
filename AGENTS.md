@@ -38,3 +38,4 @@
 - Configure `git config core.hooksPath .githooks` in each checkout. The pre-push hook checks the commits being pushed. Use a feature branch and pull request for protected main. Use the repository's auto-merge workflow when the change is ready.
 - Update and publish firestore.rules before merging app changes that depend on new storage rules or sharing permissions. Verify the behavior with the local Firestore emulator when changing access or transactions.
 - Cloudflare Workers Builds deploys main to bill.chuen666666.com using `npm run build` and `npx wrangler deploy`. The Wrangler configuration serves dist/ as static assets. Confirm the resulting Cloudflare build and the new content on the live domain.
+- Keep the top-level `previews` block in wrangler.jsonc. Cloudflare Workers Builds uses `npx wrangler preview` for branch previews, which requires this block even when its settings are empty.
