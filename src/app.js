@@ -231,11 +231,9 @@ function renderPersonSelection() {
     }
 }
 
-function renderPersonPicker() {
-    const entries = phase === 'ready' ? people : [];
-    const roster = entries
-        .map((entry) => ({id: entry.id, name: labelFor(entry), email: otherEmailFor(entry)}))
-        .sort((a, b) => a.name.localeCompare(b.name, 'zh-TW'));
+function renderPersonPicker(sorted) {
+    const entries = phase === 'ready' ? sorted : [];
+    const roster = entries.map((entry) => ({id: entry.id, name: labelFor(entry), email: otherEmailFor(entry)}));
     const key = JSON.stringify(roster);
     if (key !== rosterKey) {
         rosterKey = key;
@@ -306,7 +304,7 @@ function render() {
     appView.hidden = !account;
     ledgerMain.hidden = !account;
     renderAuth();
-    const sorted = sortPeople(people);
+    const sorted = sortPeople(people, labelFor);
     const waiting = !account || phase !== 'ready';
     const net = waiting ? 0 : sumAmounts(people.map(amountForViewer));
     byId('total').textContent = waiting ? '—' : signedNumber.format(net);
@@ -321,7 +319,7 @@ function render() {
     byId('data-notice').textContent = message;
     byId('data-notice').hidden = !message;
     personList.replaceChildren(...(waiting ? [] : sorted.map(rowFor)));
-    renderPersonPicker();
+    renderPersonPicker(sorted);
     renderRecentPeople();
     icons();
 }

@@ -20,9 +20,9 @@ export function googleEmail(value) {
     return value.trim().toLowerCase();
 }
 
-export function sortPeople(people) {
+export function sortPeople(people, label = (entry) => entry.person) {
     return [...people].sort(
-        (a, b) => Math.abs(b.amount) - Math.abs(a.amount) || a.person.localeCompare(b.person, 'zh-TW')
+        (a, b) => Math.abs(b.amount) - Math.abs(a.amount) || label(a).localeCompare(label(b), 'zh-TW')
     );
 }
 
