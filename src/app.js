@@ -541,7 +541,7 @@ personForm.addEventListener('submit', async (event) => {
         if (account?.uid !== user.uid) return;
         selectPerson(id);
         personDialog.close();
-        if (shared) sharing.show(shared);
+        returnToOverview();
         toast('已新增 ' + person + '。');
     } catch (error) {
         if (account?.uid === user.uid && personDialog.open) setError(personForm, writeMessage(error));
@@ -583,14 +583,15 @@ addForm.addEventListener('submit', async (event) => {
         if (account?.uid !== uid) return;
         if (balance === 0) {
             if (selectedPersonId === entry.id) selectPerson('');
+            returnToOverview();
             toast('已結清 ' + labelFor(entry) + ' 的欠款，人物已移除。');
             return;
         }
         if (selectedPersonId === entry.id && input.value === expression) {
             input.value = '';
             renderAmountPreview(addForm);
-            input.focus();
         }
+        returnToOverview();
         toast('已新增 ' + labelFor(entry) + ' 的記錄。');
     } catch (error) {
         if (account?.uid === uid) setError(addForm, writeMessage(error));
@@ -745,9 +746,16 @@ function syncNavigation() {
     const changed = addView.hidden === adding;
     addView.hidden = !adding;
     byId('overview-view').hidden = adding;
-    byId(adding ? 'overview-link' : 'add-link').removeAttribute('aria-current');
-    byId(adding ? 'add-link' : 'overview-link').setAttribute('aria-current', 'page');
-    if (changed && !appView.hidden) window.scrollTo(0, 0);
+    if (changed && !appView.hidden) {
+        window.scrollTo(0, 0);
+        byId(adding ? 'add-title' : 'open-add').focus({preventScroll: true});
+    }
+}
+
+function returnToOverview() {
+    if (window.location.hash !== '#add') return;
+    window.history.replaceState(window.history.state, '', '#overview');
+    syncNavigation();
 }
 
 window.addEventListener('hashchange', syncNavigation);
