@@ -2,6 +2,7 @@ import {createIcons, LogIn, LogOut, Moon, PenLine, Plus, Sun, UserRound, X} from
 import {setupAmountKeypads} from './amount-keypad.js';
 import {
     calculateAmount,
+    googleEmail,
     isSharedByOther,
     number,
     personName,
@@ -33,6 +34,8 @@ const mobilePicker = window.matchMedia('(max-width: 720px), (pointer: coarse)');
 const personForm = byId('person-form');
 const personDialog = byId('person-dialog');
 const targetEmail = byId('target-email');
+const recentSection = byId('recent-people');
+const recentList = byId('recent-people-list');
 const editForm = byId('edit-form');
 const editDialog = byId('edit');
 const authView = byId('auth-view');
@@ -69,9 +72,12 @@ const icons = () =>
 let firebase;
 let account;
 let unsubscribe;
+let unsubscribeRecent;
 let authState = configured ? 'checking' : 'unconfigured';
 let signingIn = false;
 let people = [];
+let recentPeople = [];
+let recentKey = '';
 let phase = 'signed-out';
 let notice = '';
 let snapshotFromCache = false;
@@ -92,6 +98,10 @@ const sharing = setupSharing({
     canManage: canManageSharing,
     onBind: (original, entry) => {
         if (selectedPersonId !== original.id) return;
+        if (!entry) {
+            selectPerson('');
+            return;
+        }
         selectedPersonId = entry.id;
         renderPersonSelection();
     },
@@ -252,6 +262,45 @@ function renderPersonPicker() {
     renderPersonSelection();
 }
 
+function renderRecentPeople() {
+    const activeEmails = new Set(
+        people.filter((entry) => entry.ownerUid === account?.uid).map(({targetEmail}) => targetEmail)
+    );
+    const available = recentPeople.filter(({targetEmail}) => !activeEmails.has(targetEmail));
+    const key = JSON.stringify(available.map(({person, targetEmail}) => [person, targetEmail]));
+    if (key === recentKey) return;
+    recentKey = key;
+    recentSection.hidden = !available.length;
+    recentList.replaceChildren(
+        ...available.map(({person, targetEmail}) => {
+            const item = document.createElement('li');
+            const button = document.createElement('button');
+            const email = document.createElement('small');
+            button.type = 'button';
+            button.className = 'recent-person';
+            email.textContent = targetEmail;
+            button.append(person, email);
+            button.addEventListener('click', () => {
+                personForm.elements.kind.value = 'shared';
+                personForm.elements.person.value = person;
+                personForm.elements.email.value = targetEmail;
+                syncEntryKind();
+                setError(personForm);
+                personForm.elements.amount.focus();
+            });
+            item.append(button);
+            return item;
+        })
+    );
+}
+
+function stopRecentPeople() {
+    unsubscribeRecent?.();
+    unsubscribeRecent = undefined;
+    recentPeople = [];
+    renderRecentPeople();
+}
+
 function render() {
     authView.hidden = Boolean(account);
     appView.hidden = !account;
@@ -273,6 +322,7 @@ function render() {
     byId('data-notice').hidden = !message;
     personList.replaceChildren(...(waiting ? [] : sorted.map(rowFor)));
     renderPersonPicker();
+    renderRecentPeople();
     icons();
 }
 
@@ -295,6 +345,7 @@ function renderAccountName() {
 
 function accountChanged(user) {
     unsubscribe?.();
+    stopRecentPeople();
     if (account && user?.uid !== account.uid) {
         appView.hidden = true;
         accountMenu.open = false;
@@ -304,6 +355,7 @@ function accountChanged(user) {
         editDialog.close();
         personDialog.close();
         personForm.reset();
+        renderAmountPreview(personForm);
         syncEntryKind();
         setError(personForm);
         sharing.reset();
@@ -395,6 +447,7 @@ function renderAmountPreview(form) {
 
 addForm.elements.amount.addEventListener('input', () => renderAmountPreview(addForm));
 editForm.elements.amount.addEventListener('input', () => renderAmountPreview(editForm));
+personForm.elements.amount.addEventListener('input', () => renderAmountPreview(personForm));
 personForm.addEventListener('change', syncEntryKind);
 function selectPerson(id) {
     if (id !== selectedPersonId) {
@@ -431,11 +484,27 @@ entrySharingButton.addEventListener('click', () => {
 syncEntryKind();
 
 byId('new-person-button').addEventListener('click', () => {
+    if (!account) return;
+    const user = account;
+    const ownEmail = googleEmail(user.email ?? '');
+    stopRecentPeople();
     personForm.reset();
+    renderAmountPreview(personForm);
     syncEntryKind();
     setError(personForm);
     personDialog.showModal();
-    byId('person-name').focus();
+    unsubscribeRecent = firebase.watchRecent(
+        user.uid,
+        (entries) => {
+            if (account !== user || !personDialog.open) return;
+            recentPeople = entries.filter(({targetEmail}) => targetEmail !== ownEmail);
+            renderRecentPeople();
+        },
+        stopRecentPeople
+    );
+});
+personDialog.addEventListener('close', () => {
+    if (!personDialog.open) stopRecentPeople();
 });
 
 personForm.addEventListener('submit', async (event) => {
@@ -449,6 +518,11 @@ personForm.addEventListener('submit', async (event) => {
         setError(personForm, '請輸入人物名稱。');
         return;
     }
+    const initialAmount = calculateAmount(personForm.elements.amount.value);
+    if (!validAmount(initialAmount, {allowZero: false})) {
+        setError(personForm, '請輸入非 0 的金額或算式，最多兩位小數，絕對值不得超過 NT$ 99,999,999。');
+        return;
+    }
     if (!connected()) {
         setError(personForm, '帳本完成載入並恢復連線後即可新增人物。');
         return;
@@ -460,8 +534,10 @@ personForm.addEventListener('submit', async (event) => {
     }
     button.disabled = true;
     try {
-        const shared = wantsSharing ? await firebase.bindPerson(user, {person, email: targetEmail.value}) : null;
-        const id = shared?.id ?? (await firebase.createPerson(user.uid, person));
+        const shared = wantsSharing
+            ? await firebase.bindPerson(user, {person, email: targetEmail.value, initialAmount})
+            : null;
+        const id = shared?.id ?? (await firebase.createPerson(user.uid, person, initialAmount));
         if (account?.uid !== user.uid) return;
         selectPerson(id);
         personDialog.close();
@@ -503,8 +579,13 @@ addForm.addEventListener('submit', async (event) => {
     button.disabled = true;
     const uid = account.uid;
     try {
-        await firebase.adjustAmount(uid, entry, amount);
+        const balance = await firebase.adjustAmount(uid, entry, amount);
         if (account?.uid !== uid) return;
+        if (balance === 0) {
+            if (selectedPersonId === entry.id) selectPerson('');
+            toast('已結清 ' + labelFor(entry) + ' 的欠款，人物已移除。');
+            return;
+        }
         if (selectedPersonId === entry.id && input.value === expression) {
             input.value = '';
             renderAmountPreview(addForm);
@@ -542,10 +623,12 @@ editForm.addEventListener('submit', async (event) => {
     button.disabled = true;
     const uid = account.uid;
     try {
-        await firebase.correctAmount(uid, editing, amount);
+        const entry = editing;
+        const balance = await firebase.correctAmount(uid, entry, amount);
         if (account?.uid !== uid) return;
         editDialog.close();
-        toast('已更新欠款金額。');
+        if (balance === 0 && selectedPersonId === entry.id) selectPerson('');
+        toast(balance === 0 ? '已結清 ' + labelFor(entry) + ' 的欠款，人物已移除。' : '已更新欠款金額。');
     } catch (error) {
         if (account?.uid === uid) setError(editForm, writeMessage(error));
     } finally {

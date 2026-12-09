@@ -178,6 +178,10 @@
                             <i data-lucide="x"></i>
                         </button>
                     </div>
+                    <section class="recent-people" id="recent-people" aria-labelledby="recent-people-title" hidden>
+                        <h3 id="recent-people-title">近半年結清的 Google 對象</h3>
+                        <ul id="recent-people-list"></ul>
+                    </section>
                     <fieldset class="entry-kind">
                         <legend>人物類型</legend>
                         <div class="segments">
@@ -198,6 +202,20 @@
                             placeholder="name@example.com"
                         />
                     </div>
+                    <label for="initial-amount">新增記錄</label>
+                    <input
+                        id="initial-amount"
+                        name="amount"
+                        type="text"
+                        maxlength="120"
+                        autocomplete="off"
+                        spellcheck="false"
+                        aria-describedby="initial-amount-hint"
+                        required
+                    />
+                    <p class="field-hint" id="initial-amount-hint">輸入非零金額或算式。正數為應付，負數為應收。</p>
+                    <output class="amount-result" name="result" for="initial-amount" hidden></output>
+                    <div class="amount-keypad" data-amount-keypad role="group" aria-label="金額鍵盤" hidden></div>
                     <p class="form-error" role="alert" hidden></p>
                     <div class="dialog-actions">
                         <button class="button primary" type="submit">新增人物</button>
@@ -241,7 +259,7 @@
                         aria-describedby="edit-amount-hint"
                         required
                     />
-                    <p class="field-hint" id="edit-amount-hint">正數為應付，負數為應收。可輸入最多兩位小數或算式。</p>
+                    <p class="field-hint" id="edit-amount-hint">正數為應付，負數為應收。金額歸零時會移除這位人物。</p>
                     <output class="amount-result" name="result" for="new-amount" hidden></output>
                     <div class="amount-keypad" data-amount-keypad role="group" aria-label="金額鍵盤" hidden></div>
                     <p class="form-error" role="alert" hidden></p>

@@ -857,6 +857,44 @@ dialog input {
   margin-top: 5px;
 }
 
+.recent-people {
+  margin-block: 12px;
+}
+
+.recent-people h3 {
+  margin-block: 0 6px;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.recent-people ul {
+  max-height: 10rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.recent-person {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.recent-person:hover {
+  background: var(--hover);
+}
+
+.recent-person small {
+  display: block;
+  color: var(--muted);
+}
+
 .field-hint {
   color: var(--muted);
   font-size: .875rem;
