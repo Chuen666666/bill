@@ -76,10 +76,10 @@
                 <div class="notice" id="data-notice" role="status" hidden></div>
                 <div id="overview-view">
                     <div class="page-heading">
-                        <h1>欠款總覽</h1>
-                        <a class="button primary" id="open-add" href="#add">
-                            <i data-lucide="plus" aria-hidden="true"></i> 新增記錄
-                        </a>
+                        <h1 id="overview-title" tabindex="-1">欠款總覽</h1>
+                        <button class="button primary" id="new-person-button" type="button" aria-haspopup="dialog">
+                            <i data-lucide="plus" aria-hidden="true"></i> 新增人物
+                        </button>
                     </div>
                     <section class="balance-card" id="net-balance-card" aria-labelledby="balance-label">
                         <div class="balance-content">
@@ -105,9 +105,6 @@
                     </div>
                     <div class="person-picker">
                         <div class="person-strip" id="person-strip" role="group" aria-label="欠款對象">
-                            <button class="person-choice new-person" id="new-person-button" type="button">
-                                <span class="avatar" aria-hidden="true"><i data-lucide="plus"></i></span> 新增人物
-                            </button>
                             <div class="person-choices" id="person-choices"></div>
                         </div>
                         <button
@@ -168,9 +165,18 @@
                                 />
                             </div>
                             <p class="field-hint" id="amount-hint">
-                                這筆金額會加到目前餘額，負數會扣減。可輸入小數或算式，例如 (100 + 20) / 8。
+                                這筆金額會加到目前餘額，負數會扣減。可輸入小數或算式，例如 (100 + 20) ÷ 8。
                             </p>
-                            <output class="amount-result" name="result" for="amount" hidden></output>
+                            <div class="amount-preview">
+                                <output class="amount-result" name="result" for="amount">NT$ 0</output>
+                                <div
+                                    class="amount-caret"
+                                    data-amount-caret
+                                    role="group"
+                                    aria-label="移動游標"
+                                    hidden
+                                ></div>
+                            </div>
                             <div
                                 class="amount-keypad"
                                 data-amount-keypad
@@ -228,7 +234,10 @@
                         required
                     />
                     <p class="field-hint" id="initial-amount-hint">輸入非零金額或算式。正數為應付，負數為應收。</p>
-                    <output class="amount-result" name="result" for="initial-amount" hidden></output>
+                    <div class="amount-preview">
+                        <output class="amount-result" name="result" for="initial-amount">NT$ 0</output>
+                        <div class="amount-caret" data-amount-caret role="group" aria-label="移動游標" hidden></div>
+                    </div>
                     <div class="amount-keypad" data-amount-keypad role="group" aria-label="金額鍵盤" hidden></div>
                     <p class="form-error" role="alert" hidden></p>
                     <div class="dialog-actions">
@@ -250,41 +259,6 @@
                     <div class="dialog-actions">
                         <button class="button secondary" data-close type="button">取消</button>
                         <button class="button primary" type="submit">儲存暱稱</button>
-                    </div>
-                </form>
-            </dialog>
-            <dialog id="edit" aria-labelledby="edit-title">
-                <form id="edit-form">
-                    <div class="dialog-header">
-                        <h2 id="edit-title">修正欠款金額</h2>
-                        <button class="icon-button" data-close type="button" aria-label="關閉">
-                            <i data-lucide="x"></i>
-                        </button>
-                    </div>
-                    <p id="edit-person"></p>
-                    <label for="new-amount">修正後的欠款金額（NT$）</label>
-                    <input
-                        id="new-amount"
-                        name="amount"
-                        type="text"
-                        maxlength="120"
-                        autocomplete="off"
-                        spellcheck="false"
-                        aria-describedby="edit-amount-hint"
-                        required
-                    />
-                    <p class="field-hint" id="edit-amount-hint">正數為應付，負數為應收。金額歸零時會移除這位人物。</p>
-                    <output class="amount-result" name="result" for="new-amount" hidden></output>
-                    <div class="amount-keypad" data-amount-keypad role="group" aria-label="金額鍵盤" hidden></div>
-                    <p class="form-error" role="alert" hidden></p>
-                    <div class="dialog-actions">
-                        <button class="button secondary" id="edit-rename" type="button" aria-haspopup="dialog">
-                            改名
-                        </button>
-                        <button class="button secondary" id="edit-sharing" type="button" hidden>
-                            綁定 Google 帳號
-                        </button>
-                        <button class="button primary" type="submit">儲存金額</button>
                     </div>
                 </form>
             </dialog>
@@ -348,7 +322,7 @@
                         required
                     />
                     <p class="field-hint" id="change-recipient-hint">
-                        原帳號會失去存取權。對方用新的 Google 帳號登入，即可查看及編輯原本的金額。
+                        原帳號會失去存取權。對方用新的 Google 帳號登入，即可查看原有欠款及新增記錄。
                     </p>
                     <p class="form-error" role="alert" hidden></p>
                     <div class="dialog-actions">
@@ -362,21 +336,25 @@
                 <div class="toast" id="toast" inert hidden></div>
             </div>
         </div>
+        <template id="amount-caret">
+            <button type="button" data-key="left" aria-label="游標左移">←</button>
+            <button type="button" data-key="right" aria-label="游標右移">→</button>
+        </template>
         <template id="amount-keypad">
             <button type="button" data-key="7">7</button>
             <button type="button" data-key="8">8</button>
             <button type="button" data-key="9">9</button>
-            <button type="button" class="key-operator" data-key="/" aria-label="除">/</button>
+            <button type="button" class="key-operator" data-key="÷" aria-label="除">÷</button>
             <button type="button" class="key-operator" data-key="(" aria-label="左括號">(</button>
             <button type="button" data-key="4">4</button>
             <button type="button" data-key="5">5</button>
             <button type="button" data-key="6">6</button>
-            <button type="button" class="key-operator" data-key="*" aria-label="乘">*</button>
+            <button type="button" class="key-operator" data-key="×" aria-label="乘">×</button>
             <button type="button" class="key-operator" data-key=")" aria-label="右括號">)</button>
             <button type="button" data-key="1">1</button>
             <button type="button" data-key="2">2</button>
             <button type="button" data-key="3">3</button>
-            <button type="button" class="key-operator" data-key="-" aria-label="減">-</button>
+            <button type="button" class="key-operator" data-key="−" aria-label="減">−</button>
             <button type="button" class="key-operator" data-key="delete" aria-label="退格">⌫</button>
             <button type="button" class="key-zero" data-key="0">0</button>
             <button type="button" data-key="." aria-label="小數點">.</button>

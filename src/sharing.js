@@ -10,11 +10,9 @@ const onlineMessage = '帳本恢復連線後即可管理共享。';
 
 export function setupSharing({account, service, canManage, onBind, setError, toast, writeMessage}) {
     let selected;
-    let directChange = false;
 
-    function show(entry, {changeRecipient = false} = {}) {
+    function show(entry) {
         selected = entry;
-        directChange = changeRecipient;
         setError(bind);
         setError(shareStatus);
         changeForm.hidden = true;
@@ -23,15 +21,14 @@ export function setupSharing({account, service, canManage, onBind, setError, toa
 
         if (bind.hidden) {
             byId('sharing-title').textContent = '共享設定';
-            byId('sharing-description').textContent = '對方用 ' + entry.targetEmail + ' 登入，就能查看及修改這筆金額。';
+            byId('sharing-description').textContent = '對方用 ' + entry.targetEmail + ' 登入，就能查看欠款和新增記錄。';
         } else {
             bind.reset();
             byId('sharing-title').textContent = '綁定 Google 帳號';
             byId('bind-description').textContent =
-                '綁定後，對方用指定的 Google 帳號登入即可查看及編輯「' + entry.person + '」的欠款。';
+                '綁定後，對方用指定的 Google 帳號登入即可查看「' + entry.person + '」的欠款和新增記錄。';
         }
         if (!manage.open) manage.showModal();
-        if (directChange) openChangeForm();
     }
 
     bind.addEventListener('submit', async (event) => {
@@ -73,7 +70,6 @@ export function setupSharing({account, service, canManage, onBind, setError, toa
 
     byId('cancel-recipient-change').addEventListener('click', () => {
         if (!selected) return;
-        if (directChange) return manage.close();
         show(selected);
         changeButton.focus();
     });

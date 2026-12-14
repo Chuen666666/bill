@@ -4,7 +4,6 @@ import {
     calculateAmount,
     googleEmail,
     isSharedByOther,
-    number,
     personName,
     relativeAmount,
     signedNumber,
@@ -37,8 +36,6 @@ const personDialog = byId('person-dialog');
 const targetEmail = byId('target-email');
 const recentSection = byId('recent-people');
 const recentList = byId('recent-people-list');
-const editForm = byId('edit-form');
-const editDialog = byId('edit');
 const renameForm = byId('rename-person-form');
 const renameDialog = byId('rename-person');
 const authView = byId('auth-view');
@@ -85,7 +82,6 @@ let phase = 'signed-out';
 let notice = '';
 let snapshotFromCache = false;
 let sharedUnavailable = false;
-let editing;
 let renaming;
 let selectedPersonId = '';
 let rosterKey = '';
@@ -157,12 +153,16 @@ function rowFor(entry, index) {
     row.querySelector('strong').textContent = signedNumber.format(amount);
     if (account) {
         const button = document.createElement('button');
-        button.className = 'icon-button edit-button';
+        button.className = 'icon-button record-button';
         button.type = 'button';
         button.disabled = !navigator.onLine || snapshotFromCache;
-        button.setAttribute('aria-label', '編輯 ' + name);
-        button.innerHTML = '<i data-lucide="pen-line"></i>';
-        button.addEventListener('click', () => openEditor(entry));
+        button.setAttribute('aria-label', '新增「' + name + '」的記錄');
+        button.title = '新增記錄';
+        button.innerHTML = '<i data-lucide="plus" aria-hidden="true"></i>';
+        button.addEventListener('click', () => {
+            selectPerson(entry.id);
+            window.location.hash = '#add';
+        });
         row.append(button);
     }
     return row;
@@ -213,7 +213,7 @@ function renderPersonSelection() {
     addForm.hidden = !entry;
     const prompt = byId('person-prompt');
     prompt.hidden = Boolean(entry) || phase !== 'ready';
-    prompt.textContent = people.length ? '點選上方的人物即可查看金額或新增記錄。' : '請先新增人物。';
+    prompt.textContent = people.length ? '點選上方的人物即可查看金額或新增記錄。' : '請回總覽新增人物。';
     byId('selected-person-name').textContent = entry ? labelFor(entry) : '所選人物';
     const meta = byId('selected-person-meta');
     const email = entry ? otherEmailFor(entry) : '';
@@ -223,7 +223,7 @@ function renderPersonSelection() {
     entryRenameButton.disabled = !connected();
     entrySharingButton.hidden = !entry || isSharedByOther(entry, account?.uid);
     entrySharingButton.disabled = !canManageSharing();
-    entrySharingButton.textContent = entry?.kind === 'shared' ? '更換 Google 帳號' : '綁定 Google 帳號';
+    entrySharingButton.textContent = entry?.kind === 'shared' ? '共享設定' : '綁定 Google 帳號';
     for (const button of personChoices.children) {
         button.setAttribute('aria-pressed', String(button.dataset.personId === entry?.id));
     }
@@ -322,19 +322,6 @@ function render() {
     icons();
 }
 
-function openEditor(entry) {
-    editing = entry;
-    byId('edit-person').textContent = labelFor(entry);
-    editForm.elements.amount.value = amountForViewer(entry);
-    renderAmountPreview(editForm);
-    const shared = entry.kind === 'shared';
-    byId('edit-sharing').hidden = isSharedByOther(entry, account.uid) || sharedUnavailable;
-    byId('edit-sharing').textContent = shared ? '共享設定' : '綁定 Google 帳號';
-    setError(editForm);
-    editDialog.showModal();
-    byId('new-amount').select();
-}
-
 function openRename(entry) {
     if (!entry || !account) return;
     renaming = entry;
@@ -358,7 +345,6 @@ function accountChanged(user) {
         nicknameDialog.close();
         nicknameForm.reset();
         setError(nicknameForm);
-        editDialog.close();
         renameDialog.close();
         renameForm.reset();
         setError(renameForm);
@@ -368,13 +354,8 @@ function accountChanged(user) {
         syncEntryKind();
         setError(personForm);
         sharing.reset();
-        editing = undefined;
         renaming = undefined;
         selectedPersonId = '';
-        editForm.reset();
-        renderAmountPreview(editForm);
-        setError(editForm);
-        byId('edit-person').textContent = '';
         addForm.reset();
         renderAmountPreview(addForm);
         setError(addForm);
@@ -429,9 +410,9 @@ function loginMessage(error) {
 
 function writeMessage(error) {
     if (error.message === 'amount-limit') return '這位對象累計金額的絕對值超過 NT$ 99,999,999。';
-    if (error.message === 'amount-changed') return '金額已在別處更新，請關閉視窗後依最新金額再調整。';
+    if (error.message === 'amount-changed') return '這筆欠款已更新或移除，請重新選擇人物。';
     if (error.message === 'invite-self') return '請輸入對方的 Google 信箱。';
-    if (error.message === 'person-exists') return '這位人物已存在，請直接從新增記錄的清單選擇。';
+    if (error.message === 'person-exists') return '這位人物已存在，請確認名稱或 Google 帳號。';
     if (error.message === 'same-recipient') return '請輸入不同的 Google 信箱。';
     if (error.message === 'recipient-changed') return '共享帳號已更新，請重新開啟共享設定。';
     if (error.message === 'share-missing') return '這筆共享欠款已失效。';
@@ -449,14 +430,10 @@ function syncEntryKind() {
 function renderAmountPreview(form) {
     const output = form.elements.result;
     const amount = calculateAmount(form.elements.amount.value);
-    const isCorrection = form === editForm;
-    const preview = isCorrection ? '＝ NT$ ' + number.format(amount) : 'NT$ ' + signedNumber.format(amount);
-    output.value = validAmount(amount, {allowZero: isCorrection}) ? preview : '';
-    output.hidden = !output.value;
+    output.value = 'NT$ ' + signedNumber.format(validAmount(amount) ? amount : 0);
 }
 
 addForm.elements.amount.addEventListener('input', () => renderAmountPreview(addForm));
-editForm.elements.amount.addEventListener('input', () => renderAmountPreview(editForm));
 personForm.elements.amount.addEventListener('input', () => renderAmountPreview(personForm));
 personForm.addEventListener('change', syncEntryKind);
 function selectPerson(id) {
@@ -498,7 +475,7 @@ personScroll.addEventListener('click', () => {
 entrySharingButton.addEventListener('click', () => {
     const entry = selectedPerson();
     if (!entry || !canManageSharing() || isSharedByOther(entry, account?.uid)) return;
-    sharing.show(entry, {changeRecipient: entry.kind === 'shared'});
+    sharing.show(entry);
 });
 entryRenameButton.addEventListener('click', () => openRename(selectedPerson()));
 syncEntryKind();
@@ -620,18 +597,6 @@ addForm.addEventListener('submit', async (event) => {
     }
 });
 
-byId('edit-sharing').addEventListener('click', () => {
-    if (!account || !editing || isSharedByOther(editing, account.uid)) return;
-    editDialog.close();
-    sharing.show(editing);
-});
-
-byId('edit-rename').addEventListener('click', () => {
-    if (!account || !editing) return;
-    editDialog.close();
-    openRename(editing);
-});
-
 renameForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const user = account;
@@ -651,37 +616,6 @@ renameForm.addEventListener('submit', async (event) => {
         toast('已將人物改名為 ' + name + '。');
     } catch (error) {
         if (account === user && renaming === entry && renameDialog.open) setError(renameForm, writeMessage(error));
-    } finally {
-        button.disabled = false;
-    }
-});
-
-editForm.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (!account || !editing) return;
-    setError(editForm);
-    const amount = calculateAmount(editForm.elements.amount.value);
-    if (!validAmount(amount)) {
-        setError(editForm, '請輸入有效金額或算式，最多兩位小數，絕對值不得超過 NT$ 99,999,999。');
-        return;
-    }
-    if (!navigator.onLine || snapshotFromCache) {
-        setError(editForm, '恢復連線後即可儲存欠款。');
-        return;
-    }
-    const button = event.submitter;
-    if (button.disabled) return;
-    button.disabled = true;
-    const uid = account.uid;
-    try {
-        const entry = editing;
-        const balance = await firebase.correctAmount(uid, entry, amount);
-        if (account?.uid !== uid) return;
-        editDialog.close();
-        if (balance === 0 && selectedPersonId === entry.id) selectPerson('');
-        toast(balance === 0 ? '已結清 ' + labelFor(entry) + ' 的欠款，人物已移除。' : '已更新欠款金額。');
-    } catch (error) {
-        if (account?.uid === uid) setError(editForm, writeMessage(error));
     } finally {
         button.disabled = false;
     }
@@ -798,7 +732,7 @@ function syncNavigation() {
     byId('overview-view').hidden = adding;
     if (changed && !appView.hidden) {
         window.scrollTo(0, 0);
-        byId(adding ? 'add-title' : 'open-add').focus({preventScroll: true});
+        byId(adding ? 'add-title' : 'overview-title').focus({preventScroll: true});
     }
 }
 
