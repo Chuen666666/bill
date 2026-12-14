@@ -697,7 +697,12 @@ input::placeholder {
   display: flex;
   align-items: center;
   gap: 11px;
+  min-height: 44px;
   min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: start;
 }
 
 .person-info {
@@ -711,6 +716,19 @@ input::placeholder {
 .entry-kind-label {
   color: var(--muted);
   font-size: .8125rem;
+}
+
+.person-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.person-settings-label {
+  color: var(--emphasis);
+  font-size: .8125rem;
+  text-decoration: underline;
 }
 
 .shared-label {

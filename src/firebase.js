@@ -12,6 +12,8 @@ import {
 } from 'firebase/auth';
 import {googleEmail, makeKey, personKey, personName, relativeAmount, sumAmounts, validAmount} from './ledger.js';
 
+const hasPerson = (entry) => entry.amount !== 0 || entry.awaitingFirstRecord === true;
+
 export async function connectFirebase(config) {
     const app = initializeApp(config);
     const auth = initializeAuth(app, {
@@ -20,6 +22,7 @@ export async function connectFirebase(config) {
     auth.languageCode = 'zh-TW';
     const {
         collection,
+        deleteField,
         doc,
         getDocsFromServer,
         getFirestore,
@@ -67,19 +70,15 @@ export async function connectFirebase(config) {
             }
             const fromCache =
                 own.metadata.fromCache || Boolean(shared?.metadata.fromCache || contacts?.metadata.fromCache);
-            callback(
-                entries.filter(({amount}) => amount !== 0),
-                fromCache,
-                sharedUnavailable
-            );
+            callback(entries.filter(hasPerson), fromCache, sharedUnavailable);
             if (fromCache || own.metadata.hasPendingWrites || shared?.metadata.hasPendingWrites) return;
             for (const entry of entries) {
-                if (entry.amount !== 0 || retiring.has(entry.id)) continue;
+                if (hasPerson(entry) || retiring.has(entry.id)) continue;
                 retiring.add(entry.id);
                 updateAmount(
                     uid,
                     entry,
-                    (current) => (current.amount === 0 ? 0 : undefined),
+                    (current) => (hasPerson(current) ? undefined : 0),
                     () => watching
                 )
                     .catch(() => {
@@ -173,14 +172,14 @@ export async function connectFirebase(config) {
         );
     }
 
-    async function createPerson(uid, person, amount) {
+    async function createPerson(uid, person) {
         const name = personName(person);
-        if (!name || name.length > 40 || !validAmount(amount, {allowZero: false})) throw new Error('invalid-entry');
+        if (!name || name.length > 40) throw new Error('invalid-entry');
         const reference = doc(people(uid), await personKey(name));
         return runTransaction(db, async (transaction) => {
             const current = (await transaction.get(reference)).data();
-            if (current && current.amount !== 0) throw new Error('person-exists');
-            transaction.set(reference, {person: current?.person ?? name, amount});
+            if (current && hasPerson(current)) throw new Error('person-exists');
+            transaction.set(reference, {person: name, amount: 0, awaitingFirstRecord: true});
             return reference.id;
         });
     }
@@ -193,7 +192,7 @@ export async function connectFirebase(config) {
         const replacement = shared ? reference : doc(people(uid), await personKey(person));
         return runTransaction(db, async (transaction) => {
             const current = (await transaction.get(reference)).data();
-            if (!current || current.amount === 0) throw new Error('amount-changed');
+            if (!current || !hasPerson(current)) throw new Error('amount-changed');
 
             if (shared) {
                 if (current.targetEmail !== entry.targetEmail) throw new Error('recipient-changed');
@@ -202,15 +201,16 @@ export async function connectFirebase(config) {
             } else if (replacement.id === reference.id) {
                 transaction.update(reference, {person});
             } else {
-                if ((await transaction.get(replacement)).exists()) throw new Error('person-exists');
-                transaction.set(replacement, {person, amount: current.amount});
-                transaction.delete(reference);
+                const duplicate = (await transaction.get(replacement)).data();
+                if (duplicate && hasPerson(duplicate)) throw new Error('person-exists');
+                transaction.set(replacement, {...current, person});
+                removeVirtualPerson(transaction, reference, current);
             }
             return replacement.id;
         });
     }
 
-    async function bindPerson(account, {person, email, entry, initialAmount}) {
+    async function bindPerson(account, {person, email, entry}) {
         const ownerUid = account.uid;
         const ownerEmail = googleEmail(account.email ?? '');
         const targetEmail = googleEmail(email);
@@ -219,38 +219,51 @@ export async function connectFirebase(config) {
         if (targetEmail === ownerEmail) throw new Error('invite-self');
         if (!ownerEmail || !targetEmail || targetEmail.length > 254 || !name || name.length > 40)
             throw new Error('invalid-entry');
-        if (!entry && !validAmount(initialAmount, {allowZero: false})) throw new Error('invalid-entry');
         const binding = doc(bindings(ownerUid), await makeKey(targetEmail));
         const virtual = entry ? doc(people(ownerUid), entry.id) : null;
 
         return runTransaction(db, async (transaction) => {
             const mapping = (await transaction.get(binding)).data();
             const original = virtual ? (await transaction.get(virtual)).data() : undefined;
-            if (virtual && !original) throw new Error('amount-changed');
+            if (virtual && (!original || !hasPerson(original))) throw new Error('amount-changed');
 
             const reference = mapping ? doc(shares, mapping.shareId) : doc(shares);
             const current = mapping ? (await transaction.get(reference)).data() : undefined;
             if (mapping && (!current || current.targetEmail !== targetEmail)) throw new Error('share-missing');
-            if (current && current.amount !== 0 && !original) throw new Error('person-exists');
-            const amount = sumAmounts([current?.amount ?? 0, original?.amount ?? initialAmount ?? 0]);
+            if (current && hasPerson(current) && !original) throw new Error('person-exists');
+            const currentAmount = current?.amount ?? 0;
+            const originalAmount = original?.amount ?? 0;
+            const amount = sumAmounts([currentAmount, originalAmount]);
             if (!validAmount(amount)) throw new Error('amount-limit');
+            const awaitingFirstRecord = currentAmount === 0 && originalAmount === 0;
             const identity = {ownerUid, ownerName, ownerEmail, targetEmail};
-            const record = current
-                ? {...current, amount}
-                : {...identity, person: original?.person ?? name, members: [ownerUid], amount};
+            const record = {
+                ...(current ?? {...identity, person: original?.person ?? name, members: [ownerUid]}),
+                amount
+            };
+            if (awaitingFirstRecord) record.awaitingFirstRecord = true;
+            else delete record.awaitingFirstRecord;
 
-            if (current) saveAmount(transaction, reference, current, amount, binding);
-            else {
-                if (amount === 0) throw new Error('amount-changed');
+            if (!current) {
                 transaction.set(invitation(reference.id), {...identity, acceptedBy: ''});
                 transaction.set(reference, record);
                 transaction.set(binding, {shareId: reference.id});
+            } else if (awaitingFirstRecord) {
+                if (!current.awaitingFirstRecord) transaction.update(reference, {awaitingFirstRecord: true});
+            } else {
+                saveAmount(transaction, reference, current, amount, binding);
             }
-            if (virtual) transaction.delete(virtual);
-            if (amount === 0) return null;
+            if (virtual) removeVirtualPerson(transaction, virtual, original);
+            if (!hasPerson(record)) return null;
             transaction.delete(doc(recentPeople(ownerUid), binding.id));
             return {...record, id: reference.id, kind: 'shared'};
         });
+    }
+
+    function removeVirtualPerson(transaction, reference, entry) {
+        // Release the pending record for zero-balance cleanup after moving or binding it.
+        if (entry.awaitingFirstRecord) transaction.update(reference, {awaitingFirstRecord: deleteField()});
+        else transaction.delete(reference);
     }
 
     function removeShare(transaction, reference, binding) {
@@ -271,7 +284,7 @@ export async function connectFirebase(config) {
 
     function saveAmount(transaction, reference, current, amount, binding) {
         if (!validAmount(amount)) throw new Error('amount-limit');
-        if (amount !== 0) transaction.update(reference, {amount});
+        if (amount !== 0) transaction.update(reference, {amount, awaitingFirstRecord: deleteField()});
         else if (binding) settleShare(transaction, reference, current, binding);
         else transaction.delete(reference);
     }
@@ -325,22 +338,25 @@ export async function connectFirebase(config) {
     async function unlink(uid, entry) {
         const reference = doc(shares, entry.id);
         const binding = doc(bindings(uid), await makeKey(entry.targetEmail));
-        const virtual = doc(people(uid), await personKey(entry.person));
         return runTransaction(db, async (transaction) => {
             const current = (await transaction.get(reference)).data();
             if (!current || current.ownerUid !== uid) throw new Error('share-missing');
             if (current.targetEmail !== entry.targetEmail) throw new Error('recipient-changed');
+            const virtual = doc(people(uid), await personKey(current.person));
             const privateEntry = (await transaction.get(virtual)).data();
             const amount = sumAmounts([privateEntry?.amount ?? 0, current.amount]);
             if (!validAmount(amount)) throw new Error('amount-limit');
-            if (amount === 0) {
-                if (privateEntry) transaction.delete(virtual);
+            const settled = amount === 0 && !current.awaitingFirstRecord;
+            if (settled) {
+                if (privateEntry && !privateEntry.awaitingFirstRecord) transaction.delete(virtual);
                 settleShare(transaction, reference, current, binding);
             } else {
-                transaction.set(virtual, {person: privateEntry?.person ?? current.person, amount});
+                const privatePerson = {person: privateEntry?.person ?? current.person, amount};
+                if (amount === 0) privatePerson.awaitingFirstRecord = true;
+                transaction.set(virtual, privatePerson);
                 removeShare(transaction, reference, binding);
             }
-            return amount;
+            return settled;
         });
     }
 

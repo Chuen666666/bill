@@ -105,10 +105,10 @@ export function setupSharing({account, service, canManage, onBind, setError, toa
         if (!window.confirm('解除與對方的共享？未結清金額會回到你的私人帳本。')) return;
         unlink.disabled = true;
         try {
-            const balance = await service().unlink(user.uid, entry);
+            const settled = await service().unlink(user.uid, entry);
             if (account()?.uid === user.uid) {
                 if (manage.open && selected === entry) manage.close();
-                toast(balance === 0 ? '已結清欠款，人物已移除。' : '已結束共享，未結清金額已回到私人帳本。');
+                toast(settled ? '已結清欠款，人物已移除。' : '已結束共享，人物已回到私人帳本。');
             }
         } catch (error) {
             if (account()?.uid === user.uid && manage.open && selected === entry)

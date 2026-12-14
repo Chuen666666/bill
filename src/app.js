@@ -36,6 +36,8 @@ const personDialog = byId('person-dialog');
 const targetEmail = byId('target-email');
 const recentSection = byId('recent-people');
 const recentList = byId('recent-people-list');
+const personSettings = byId('person-settings');
+const settingsSharing = byId('settings-sharing');
 const renameForm = byId('rename-person-form');
 const renameDialog = byId('rename-person');
 const authView = byId('auth-view');
@@ -83,6 +85,7 @@ let notice = '';
 let snapshotFromCache = false;
 let sharedUnavailable = false;
 let renaming;
+let managedPersonId = '';
 let selectedPersonId = '';
 let rosterKey = '';
 let toastTimer;
@@ -90,7 +93,8 @@ let toastTimer;
 const connected = () => navigator.onLine && !snapshotFromCache && phase === 'ready';
 const canManageSharing = () => connected() && !sharedUnavailable;
 const amountForViewer = (entry) => relativeAmount(entry, account?.uid);
-const selectedPerson = () => people.find(({id}) => id === selectedPersonId);
+const personById = (id) => people.find((person) => person.id === id);
+const selectedPerson = () => personById(selectedPersonId);
 const labelFor = (entry) =>
     isSharedByOther(entry, account?.uid) ? (entry.contactName ?? entry.ownerName) : entry.person;
 const sharing = setupSharing({
@@ -140,8 +144,12 @@ function rowFor(entry, index) {
     const row = document.createElement('li');
     row.className = 'person-row';
     row.innerHTML =
-        '<span class="person-identity"><span class="avatar" aria-hidden="true"></span><span class="person-info"><span class="person-name"></span><span class="entry-kind-label"></span></span></span><span class="row-amount"><span>NT$</span> <strong></strong></span>';
+        '<button class="person-identity" type="button" aria-haspopup="dialog"><span class="avatar" aria-hidden="true"></span><span class="person-info"><span class="person-name"></span><span class="person-details"><span class="entry-kind-label"></span><span class="person-settings-label">設定</span></span></span></button><span class="row-amount"><span>NT$</span> <strong></strong></span>';
     const name = labelFor(entry);
+    const identity = row.querySelector('.person-identity');
+    identity.setAttribute('aria-label', '「' + name + '」的人物設定');
+    identity.disabled = !connected();
+    identity.addEventListener('click', () => openPersonSettings(entry));
     labelAvatar(row.querySelector('.avatar'), name, index);
     row.querySelector('.person-name').textContent = name;
     const typeLabel = row.querySelector('.entry-kind-label');
@@ -200,6 +208,10 @@ function otherEmailFor(entry) {
     return isSharedByOther(entry, account?.uid) ? entry.ownerEmail : entry.targetEmail;
 }
 
+function sharingLabel(entry) {
+    return entry?.kind === 'shared' ? 'Google 帳號設定' : '綁定 Google 帳號';
+}
+
 function renderPersonScroll() {
     const distance = personStrip.scrollWidth - personStrip.clientWidth;
     const atEnd = distance - personStrip.scrollLeft <= 1;
@@ -223,7 +235,7 @@ function renderPersonSelection() {
     entryRenameButton.disabled = !connected();
     entrySharingButton.hidden = !entry || isSharedByOther(entry, account?.uid);
     entrySharingButton.disabled = !canManageSharing();
-    entrySharingButton.textContent = entry?.kind === 'shared' ? '共享設定' : '綁定 Google 帳號';
+    entrySharingButton.textContent = sharingLabel(entry);
     for (const button of personChoices.children) {
         button.setAttribute('aria-pressed', String(button.dataset.personId === entry?.id));
     }
@@ -282,7 +294,7 @@ function renderRecentPeople() {
                 personForm.elements.email.value = targetEmail;
                 syncEntryKind();
                 setError(personForm);
-                personForm.elements.amount.focus();
+                personForm.querySelector('[type="submit"]').focus();
             });
             item.append(button);
             return item;
@@ -322,6 +334,15 @@ function render() {
     icons();
 }
 
+function openPersonSettings(entry) {
+    managedPersonId = entry.id;
+    byId('person-settings-name').textContent = labelFor(entry);
+    settingsSharing.hidden = isSharedByOther(entry, account?.uid);
+    settingsSharing.disabled = !canManageSharing();
+    settingsSharing.textContent = sharingLabel(entry);
+    personSettings.showModal();
+}
+
 function openRename(entry) {
     if (!entry || !account) return;
     renaming = entry;
@@ -348,9 +369,11 @@ function accountChanged(user) {
         renameDialog.close();
         renameForm.reset();
         setError(renameForm);
+        personSettings.close();
+        byId('person-settings-name').textContent = '';
+        managedPersonId = '';
         personDialog.close();
         personForm.reset();
-        renderAmountPreview(personForm);
         syncEntryKind();
         setError(personForm);
         sharing.reset();
@@ -434,7 +457,6 @@ function renderAmountPreview(form) {
 }
 
 addForm.elements.amount.addEventListener('input', () => renderAmountPreview(addForm));
-personForm.elements.amount.addEventListener('input', () => renderAmountPreview(personForm));
 personForm.addEventListener('change', syncEntryKind);
 function selectPerson(id) {
     if (id !== selectedPersonId) {
@@ -472,10 +494,19 @@ personScroll.addEventListener('click', () => {
         behavior: reducedMotion ? 'instant' : 'smooth'
     });
 });
-entrySharingButton.addEventListener('click', () => {
-    const entry = selectedPerson();
+function openSharing(entry) {
     if (!entry || !canManageSharing() || isSharedByOther(entry, account?.uid)) return;
     sharing.show(entry);
+}
+
+entrySharingButton.addEventListener('click', () => openSharing(selectedPerson()));
+byId('settings-rename').addEventListener('click', () => {
+    personSettings.close();
+    openRename(personById(managedPersonId));
+});
+settingsSharing.addEventListener('click', () => {
+    personSettings.close();
+    openSharing(personById(managedPersonId));
 });
 entryRenameButton.addEventListener('click', () => openRename(selectedPerson()));
 syncEntryKind();
@@ -486,7 +517,6 @@ byId('new-person-button').addEventListener('click', () => {
     const ownEmail = googleEmail(user.email ?? '');
     stopRecentPeople();
     personForm.reset();
-    renderAmountPreview(personForm);
     syncEntryKind();
     setError(personForm);
     personDialog.showModal();
@@ -515,11 +545,6 @@ personForm.addEventListener('submit', async (event) => {
         setError(personForm, '請輸入人物名稱。');
         return;
     }
-    const initialAmount = calculateAmount(personForm.elements.amount.value);
-    if (!validAmount(initialAmount, {allowZero: false})) {
-        setError(personForm, '請輸入非 0 的金額或算式，最多兩位小數，絕對值不得超過 NT$ 99,999,999。');
-        return;
-    }
     if (!connected()) {
         setError(personForm, '帳本完成載入並恢復連線後即可新增人物。');
         return;
@@ -531,10 +556,9 @@ personForm.addEventListener('submit', async (event) => {
     }
     button.disabled = true;
     try {
-        const shared = wantsSharing
-            ? await firebase.bindPerson(user, {person, email: targetEmail.value, initialAmount})
-            : null;
-        const id = shared?.id ?? (await firebase.createPerson(user.uid, person, initialAmount));
+        const id = wantsSharing
+            ? (await firebase.bindPerson(user, {person, email: targetEmail.value})).id
+            : await firebase.createPerson(user.uid, person);
         if (account?.uid !== user.uid) return;
         selectPerson(id);
         personDialog.close();
