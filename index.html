@@ -222,23 +222,6 @@
                             placeholder="name@example.com"
                         />
                     </div>
-                    <label for="initial-amount">新增記錄</label>
-                    <input
-                        id="initial-amount"
-                        name="amount"
-                        type="text"
-                        maxlength="120"
-                        autocomplete="off"
-                        spellcheck="false"
-                        aria-describedby="initial-amount-hint"
-                        required
-                    />
-                    <p class="field-hint" id="initial-amount-hint">輸入非零金額或算式。正數為應付，負數為應收。</p>
-                    <div class="amount-preview">
-                        <output class="amount-result" name="result" for="initial-amount">NT$ 0</output>
-                        <div class="amount-caret" data-amount-caret role="group" aria-label="移動游標" hidden></div>
-                    </div>
-                    <div class="amount-keypad" data-amount-keypad role="group" aria-label="金額鍵盤" hidden></div>
                     <p class="form-error" role="alert" hidden></p>
                     <div class="dialog-actions">
                         <button class="button primary" type="submit">新增人物</button>
@@ -261,6 +244,23 @@
                         <button class="button primary" type="submit">儲存暱稱</button>
                     </div>
                 </form>
+            </dialog>
+            <dialog id="person-settings" aria-labelledby="person-settings-title">
+                <div class="dialog-header">
+                    <h2 id="person-settings-title">人物設定</h2>
+                    <button class="icon-button" data-close type="button" aria-label="關閉">
+                        <i data-lucide="x"></i>
+                    </button>
+                </div>
+                <p id="person-settings-name"></p>
+                <div class="dialog-actions">
+                    <button class="button secondary" id="settings-rename" type="button" aria-haspopup="dialog">
+                        改名
+                    </button>
+                    <button class="button secondary" id="settings-sharing" type="button" aria-haspopup="dialog" hidden>
+                        Google 帳號設定
+                    </button>
+                </div>
             </dialog>
             <dialog id="rename-person" aria-labelledby="rename-person-title">
                 <form id="rename-person-form">
