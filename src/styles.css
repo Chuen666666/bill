@@ -368,11 +368,6 @@ h1 {
   text-overflow: ellipsis;
 }
 
-.new-person {
-  border-color: var(--emphasis);
-  color: var(--emphasis);
-}
-
 .entry-person {
   display: flex;
   flex-wrap: wrap;
@@ -423,7 +418,7 @@ h1 {
   margin-block: 8px 12px;
 }
 
-.amount-keypad button {
+.amount-keypad button, .amount-caret button {
   min-height: 44px;
   padding: 4px;
   border: 1px solid var(--line);
@@ -440,7 +435,7 @@ h1 {
   color: var(--emphasis);
 }
 
-.amount-keypad button:active {
+.amount-keypad button:active, .amount-caret button:active {
   border-color: var(--focus);
   background: var(--hover);
 }
@@ -791,9 +786,10 @@ input::placeholder {
   color: var(--emphasis);
 }
 
-.edit-button svg {
-  width: 16px;
-  height: 16px;
+.record-button {
+  border: 1px solid var(--line);
+  background: var(--pale);
+  color: var(--emphasis);
 }
 
 .empty {
@@ -886,13 +882,35 @@ dialog input {
   font-size: .875rem;
 }
 
+.amount-preview, .amount-caret {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.amount-preview {
+  justify-content: space-between;
+}
+
+.amount-caret {
+  flex: none;
+}
+
+.amount-caret button {
+  width: 44px;
+  color: var(--emphasis);
+}
+
 .amount-result {
   display: block;
+  min-width: 0;
   margin-block: 4px;
+  overflow-x: auto;
   color: var(--emphasis);
   font-family: var(--amount-font);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .dialog-actions {
@@ -981,6 +999,10 @@ dialog input {
 @media (max-width: 400px) {
   .frame {
     width: calc(100% - 24px);
+  }
+
+  .amount-result {
+    font-size: .875rem;
   }
 
   dialog {

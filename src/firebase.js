@@ -300,14 +300,6 @@ export async function connectFirebase(config) {
         );
     }
 
-    function correctAmount(uid, entry, amount) {
-        if (!validAmount(amount)) throw new Error('invalid-entry');
-        return updateAmount(uid, entry, (current) => {
-            if (current.amount !== entry.amount) throw new Error('amount-changed');
-            return relativeAmount(entry, uid, amount);
-        });
-    }
-
     async function changeRecipient(uid, entry, email) {
         const targetEmail = googleEmail(email);
         if (!targetEmail || targetEmail.length > 254) throw new Error('invalid-entry');
@@ -363,7 +355,6 @@ export async function connectFirebase(config) {
         renamePerson,
         bindPerson,
         adjustAmount,
-        correctAmount,
         changeRecipient,
         unlink
     };
