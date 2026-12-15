@@ -197,8 +197,7 @@ export async function connectFirebase(config) {
 
             if (shared) {
                 if (current.targetEmail !== entry.targetEmail) throw new Error('recipient-changed');
-                if (current.ownerUid === uid) transaction.update(reference, {person});
-                else transaction.set(doc(contactNames(uid), current.ownerUid), {person});
+                renameSharedPerson(transaction, reference, current, uid, person);
             } else if (replacement.id === reference.id) {
                 transaction.update(reference, {person});
             } else {
@@ -209,6 +208,15 @@ export async function connectFirebase(config) {
             }
             return replacement.id;
         });
+    }
+
+    function renameSharedPerson(transaction, reference, current, uid, person) {
+        if (current.ownerUid === uid) {
+            transaction.update(reference, {person});
+            return {...current, person};
+        }
+        transaction.set(doc(contactNames(uid), current.ownerUid), {person});
+        return {...current, contactName: person};
     }
 
     async function withBindingPair(uid, email, target, bind) {
@@ -260,7 +268,10 @@ export async function connectFirebase(config) {
                 if (!reverse || reverse.ownerEmail !== targetEmail || reverse.targetEmail !== ownerEmail)
                     throw new Error('binding-changed');
                 if (hasPerson(reverse)) {
-                    if (!original) throw new Error('person-exists');
+                    if (!original) {
+                        const renamed = renameSharedPerson(transaction, incoming, reverse, ownerUid, name);
+                        return {...renamed, id: incoming.id, kind: 'shared', renamed: true};
+                    }
                     return mergeIncomingShare(transaction, incoming, reverse, ownerUid, virtual, original);
                 }
             }
@@ -268,7 +279,10 @@ export async function connectFirebase(config) {
             const reference = mapping ? doc(shares, mapping.shareId) : doc(shares);
             const current = mapping ? (await transaction.get(reference)).data() : undefined;
             if (mapping && (!current || current.targetEmail !== targetEmail)) throw new Error('share-missing');
-            if (current && hasPerson(current) && !original) throw new Error('person-exists');
+            if (current && hasPerson(current) && !original) {
+                const renamed = renameSharedPerson(transaction, reference, current, ownerUid, name);
+                return {...renamed, id: reference.id, kind: 'shared', renamed: true};
+            }
             const currentAmount = current?.amount ?? 0;
             const originalAmount = original?.amount ?? 0;
             const amount = sumAmounts([currentAmount, originalAmount]);
