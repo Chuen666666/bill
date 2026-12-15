@@ -44,11 +44,13 @@ export function setupSharing({account, service, canManage, onBind, setError, toa
             const entry = await service().bindPerson(user, {entry: original, email: byId('bind-email').value});
             if (account()?.uid === user.uid) {
                 onBind(original, entry);
+                const joinedIncoming = entry && entry.ownerUid !== user.uid;
                 if (manage.open && selected === original) {
-                    if (entry) show(entry);
+                    if (entry && !joinedIncoming) show(entry);
                     else manage.close();
                 }
-                toast(entry ? '已綁定 Google 帳號。' : '合併後的欠款已結清，人物已移除。');
+                if (joinedIncoming) toast('已合併雙方的欠款。');
+                else toast(entry ? '已綁定 Google 帳號。' : '合併後的欠款已結清，人物已移除。');
             }
         } catch (error) {
             if (account()?.uid === user.uid && manage.open && selected === original)

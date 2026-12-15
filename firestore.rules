@@ -11,11 +11,14 @@ service cloud.firestore {
       return signedInWithGoogle() && request.auth.uid == uid;
     }
 
-    function usesEmail(email) {
+    function hasVerifiedGoogleEmail() {
       return signedInWithGoogle()
         && request.auth.token.email_verified == true
-        && request.auth.token.email is string
-        && request.auth.token.email.lower() == email;
+        && request.auth.token.email is string;
+    }
+
+    function usesEmail(email) {
+      return hasVerifiedGoogleEmail() && request.auth.token.email.lower() == email;
     }
 
     function validAmount(amount) {
@@ -137,6 +140,19 @@ service cloud.firestore {
       allow create, update: if isGoogleAccount(uid)
         && request.resource.data.keys().hasOnly(['person'])
         && validName(request.resource.data.person);
+    }
+
+    match /sharingPairs/{first}/peers/{second} {
+      function canCoordinateBinding() {
+        return hasVerifiedGoogleEmail()
+          && first.matches('[0-9a-f]{64}') && second.matches('[0-9a-f]{64}') && first != second
+          && bindingKey(request.auth.token.email.lower()) in [first, second];
+      }
+
+      allow get: if canCoordinateBinding();
+      allow create, update: if canCoordinateBinding()
+        && request.resource.data.keys().hasOnly(['revision'])
+        && request.resource.data.revision.matches('[A-Za-z0-9]{20}');
     }
 
     match /users/{uid}/sharedPeople/{id} {

@@ -438,6 +438,7 @@ function writeMessage(error) {
     if (error.message === 'person-exists') return '這位人物已存在，請確認名稱或 Google 帳號。';
     if (error.message === 'same-recipient') return '請輸入不同的 Google 信箱。';
     if (error.message === 'recipient-changed') return '共享帳號已更新，請重新開啟共享設定。';
+    if (error.message === 'binding-changed') return '共享欠款剛更新，請再試一次。';
     if (error.message === 'share-missing') return '這筆共享欠款已失效。';
     if (error.code === 'permission-denied') return '目前無法存取這筆共享欠款。';
     return '儲存失敗，請確認連線後再試。';
