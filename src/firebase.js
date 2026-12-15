@@ -24,6 +24,7 @@ export async function connectFirebase(config) {
         collection,
         deleteField,
         doc,
+        getDocFromServer,
         getDocsFromServer,
         getFirestore,
         limit,
@@ -210,6 +211,34 @@ export async function connectFirebase(config) {
         });
     }
 
+    async function withBindingPair(uid, email, target, bind) {
+        const [first, second] = (await Promise.all([makeKey(email), makeKey(target)])).sort();
+        const pair = doc(db, 'sharingPairs', first, 'peers', second);
+        for (let attempt = 0; ; attempt++) {
+            // The web SDK cannot query inside a transaction. Recheck the pair revision after querying.
+            const revision = (await getDocFromServer(pair)).data()?.revision;
+            const incoming = await getDocsFromServer(
+                query(shares, where('targetEmail', '==', email), where('ownerEmail', '==', target))
+            );
+            const match = incoming.docs.find((item) => {
+                const entry = item.data();
+                return entry.ownerUid !== uid && hasPerson(entry);
+            })?.ref;
+            try {
+                return await runTransaction(db, async (transaction) => {
+                    const currentRevision = (await transaction.get(pair)).data()?.revision;
+                    if (currentRevision !== revision) throw new Error('binding-changed');
+                    const result = await bind(transaction, match);
+                    transaction.set(pair, {revision: doc(shares).id});
+                    return result;
+                });
+            } catch (error) {
+                const retry = error.message === 'binding-changed' || (match && error.code === 'permission-denied');
+                if (!retry || attempt >= 2) throw error;
+            }
+        }
+    }
+
     async function bindPerson(account, {person, email, entry}) {
         const ownerUid = account.uid;
         const ownerEmail = googleEmail(account.email ?? '');
@@ -222,10 +251,19 @@ export async function connectFirebase(config) {
         const binding = doc(bindings(ownerUid), await makeKey(targetEmail));
         const virtual = entry ? doc(people(ownerUid), entry.id) : null;
 
-        return runTransaction(db, async (transaction) => {
+        return withBindingPair(ownerUid, ownerEmail, targetEmail, async (transaction, incoming) => {
             const mapping = (await transaction.get(binding)).data();
             const original = virtual ? (await transaction.get(virtual)).data() : undefined;
             if (virtual && (!original || !hasPerson(original))) throw new Error('amount-changed');
+            if (!mapping && incoming) {
+                const reverse = (await transaction.get(incoming)).data();
+                if (!reverse || reverse.ownerEmail !== targetEmail || reverse.targetEmail !== ownerEmail)
+                    throw new Error('binding-changed');
+                if (hasPerson(reverse)) {
+                    if (!original) throw new Error('person-exists');
+                    return mergeIncomingShare(transaction, incoming, reverse, ownerUid, virtual, original);
+                }
+            }
 
             const reference = mapping ? doc(shares, mapping.shareId) : doc(shares);
             const current = mapping ? (await transaction.get(reference)).data() : undefined;
@@ -258,6 +296,28 @@ export async function connectFirebase(config) {
             transaction.delete(doc(recentPeople(ownerUid), binding.id));
             return {...record, id: reference.id, kind: 'shared'};
         });
+    }
+
+    async function mergeIncomingShare(transaction, reference, current, uid, virtual, original) {
+        const alias = doc(contactNames(uid), current.ownerUid);
+        const contactName = (await transaction.get(alias)).data()?.person;
+        const binding = doc(bindings(current.ownerUid), await makeKey(current.targetEmail));
+        // The existing owner and the person binding the virtual record see opposite signs.
+        const amount = sumAmounts([current.amount, -original.amount]);
+        const stillNew = current.awaitingFirstRecord && amount === 0;
+        if (!stillNew) saveAmount(transaction, reference, current, amount, binding);
+        removeVirtualPerson(transaction, virtual, original);
+        if (amount === 0 && !stillNew) return null;
+        if (!contactName) transaction.set(alias, {person: original.person});
+        const result = {
+            ...current,
+            amount,
+            contactName: contactName ?? original.person,
+            id: reference.id,
+            kind: 'shared'
+        };
+        if (!stillNew) delete result.awaitingFirstRecord;
+        return result;
     }
 
     function removeVirtualPerson(transaction, reference, entry) {
