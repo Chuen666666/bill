@@ -557,14 +557,14 @@ personForm.addEventListener('submit', async (event) => {
     }
     button.disabled = true;
     try {
-        const id = wantsSharing
-            ? (await firebase.bindPerson(user, {person, email: targetEmail.value})).id
-            : await firebase.createPerson(user.uid, person);
+        const result = wantsSharing
+            ? await firebase.bindPerson(user, {person, email: targetEmail.value})
+            : {id: await firebase.createPerson(user.uid, person)};
         if (account?.uid !== user.uid) return;
-        selectPerson(id);
+        selectPerson(result.id);
         personDialog.close();
         returnToOverview();
-        toast('已新增 ' + person + '。');
+        toast(result.renamed ? '已有相同 Google 帳號，名稱已更新為「' + person + '」。' : '已新增 ' + person + '。');
     } catch (error) {
         if (account?.uid === user.uid && personDialog.open) setError(personForm, writeMessage(error));
     } finally {
