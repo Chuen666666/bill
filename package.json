@@ -13,9 +13,9 @@
         "format": "node scripts/check.mjs --write"
     },
     "dependencies": {
-        "firebase": "^13.4.0",
+        "firebase": "^13.5.0",
         "jose": "^6.3.1",
-        "lucide": "^1.0.0",
+        "lucide": "^1.91.0",
         "web-push": "^4.0.0"
     },
     "devDependencies": {
