@@ -9,10 +9,22 @@ const oauthUrl = 'https://oauth2.googleapis.com/token';
 const accessTokens = new Map();
 
 export function serviceAccount(secret) {
-    if (!secret) throw new HttpError(503, 'history-unavailable');
-    const account = JSON.parse(secret);
-    if (!/^[a-z][a-z0-9-]{4,29}$/u.test(account.project_id) || !account.client_email || !account.private_key)
-        throw new HttpError(503, 'history-unavailable');
+    if (secret === undefined || secret === '') throw new HttpError(503, 'service-account-missing');
+    let account;
+    try {
+        account = JSON.parse(secret.trim());
+    } catch {
+        throw new HttpError(503, 'service-account-invalid');
+    }
+    if (
+        account?.type !== 'service_account' ||
+        !/^[a-z][a-z0-9-]{4,29}$/u.test(account.project_id) ||
+        typeof account.client_email !== 'string' ||
+        !account.client_email ||
+        typeof account.private_key !== 'string' ||
+        !account.private_key.startsWith('-----BEGIN PRIVATE KEY-----')
+    )
+        throw new HttpError(503, 'service-account-invalid');
     return account;
 }
 
