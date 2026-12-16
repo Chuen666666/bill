@@ -21,7 +21,7 @@
     "devDependencies": {
         "jsonc-parser": "^3.3.1",
         "markdownlint": "^0.42.2",
-        "vite": "^8.3.7",
+        "vite": "^8.4.2",
         "vscode-css-languageservice": "^6.3.8"
     },
     "overrides": {
