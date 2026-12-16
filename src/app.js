@@ -26,8 +26,6 @@ const config = {
 const configured = Object.values(config).every((value) => value?.trim());
 const byId = (id) => document.getElementById(id);
 const addForm = byId('add-form');
-const entryRenameButton = byId('entry-rename');
-const entrySharingButton = byId('entry-sharing');
 const personForm = byId('person-form');
 const personDialog = byId('person-dialog');
 const targetEmail = byId('target-email');
@@ -222,10 +220,6 @@ function renderPersonSelection() {
     meta.textContent = email ?? '';
     meta.hidden = !email;
     byId('selected-balance').textContent = entry ? 'NT$ ' + signedNumber.format(amountForViewer(entry)) : '';
-    entryRenameButton.disabled = !connected();
-    entrySharingButton.hidden = !entry || isSharedByOther(entry, account?.uid);
-    entrySharingButton.disabled = !canManageSharing();
-    entrySharingButton.textContent = sharingLabel(entry);
 }
 
 function renderRecentPeople() {
@@ -447,7 +441,6 @@ function openSharing(entry) {
     sharing.show(entry);
 }
 
-entrySharingButton.addEventListener('click', () => openSharing(selectedPerson()));
 byId('settings-rename').addEventListener('click', () => {
     personSettings.close();
     openRename(personById(managedPersonId));
@@ -456,7 +449,6 @@ settingsSharing.addEventListener('click', () => {
     personSettings.close();
     openSharing(personById(managedPersonId));
 });
-entryRenameButton.addEventListener('click', () => openRename(selectedPerson()));
 syncEntryKind();
 
 byId('new-person-button').addEventListener('click', () => {
