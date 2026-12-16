@@ -287,6 +287,62 @@ main.frame {
   text-decoration: none;
 }
 
+.overview-actions, .history-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.history-controls {
+  justify-content: space-between;
+}
+
+.history-list {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.history-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  align-items: baseline;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.history-row time {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.history-row .field-hint {
+  grid-column: 1 / -1;
+}
+
+.history-amount {
+  color: var(--muted);
+  font-family: var(--amount-font);
+  white-space: nowrap;
+}
+
+.history-amount[data-value-sign="1"] {
+  color: var(--avatar-rose);
+}
+
+.history-amount[data-value-sign="-1"] {
+  color: var(--emphasis);
+}
+
+#history-status:empty, #history-push-status:empty {
+  display: none;
+}
+
 h1, h2, p {
   margin: 0;
 }
@@ -301,71 +357,6 @@ h1 {
 .entry-view .input-card {
   max-width: 37.5rem;
   margin-inline: auto;
-}
-
-.person-strip, .person-choices {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.person-picker {
-  margin-bottom: 14px;
-}
-
-.person-strip {
-  overflow-x: auto;
-  scrollbar-width: thin;
-  padding: 4px 4px 9px;
-}
-
-.person-scroll {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 34px;
-  margin-inline-start: auto;
-  padding: 3px 6px;
-  border: 0;
-  background: transparent;
-  color: var(--emphasis);
-  font-size: .875rem;
-  font-weight: 700;
-}
-
-.person-scroll[data-at-end="true"] span:last-child {
-  transform: rotate(180deg);
-}
-
-.person-choice {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  max-width: 13rem;
-  padding: 5px 11px 5px 6px;
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--ink);
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.person-choice:hover {
-  background: var(--hover);
-}
-
-.person-choice[aria-pressed="true"] {
-  border-color: var(--focus);
-  background: var(--pale);
-  color: var(--emphasis);
-}
-
-.person-choice-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .entry-person {

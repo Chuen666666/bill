@@ -1,5 +1,6 @@
 import {createIcons, LogIn, LogOut, Moon, PenLine, Plus, Sun, UserRound, X} from 'lucide';
 import {setupAmountKeypads} from './amount-keypad.js';
+import {setupHistory} from './history.js';
 import {
     calculateAmount,
     googleEmail,
@@ -27,10 +28,6 @@ const byId = (id) => document.getElementById(id);
 const addForm = byId('add-form');
 const entryRenameButton = byId('entry-rename');
 const entrySharingButton = byId('entry-sharing');
-const personStrip = byId('person-strip');
-const personScroll = byId('person-scroll');
-const personChoices = byId('person-choices');
-const mobilePicker = window.matchMedia('(max-width: 720px), (pointer: coarse)');
 const personForm = byId('person-form');
 const personDialog = byId('person-dialog');
 const targetEmail = byId('target-email');
@@ -57,6 +54,7 @@ const nicknameInput = byId('nickname');
 const signOutButton = byId('sign-out-button');
 const googleButton = byId('google-button');
 const personList = byId('person-list');
+const historyView = byId('history-view');
 const icons = () =>
     createIcons({
         icons: {
@@ -87,7 +85,6 @@ let sharedUnavailable = false;
 let renaming;
 let managedPersonId = '';
 let selectedPersonId = '';
-let rosterKey = '';
 let toastTimer;
 
 const connected = () => navigator.onLine && !snapshotFromCache && phase === 'ready';
@@ -97,6 +94,7 @@ const personById = (id) => people.find((person) => person.id === id);
 const selectedPerson = () => personById(selectedPersonId);
 const labelFor = (entry) =>
     isSharedByOther(entry, account?.uid) ? (entry.contactName ?? entry.ownerName) : entry.person;
+const recordHistory = setupHistory(() => account);
 const sharing = setupSharing({
     account: () => account,
     service: () => firebase,
@@ -212,20 +210,12 @@ function sharingLabel(entry) {
     return entry?.kind === 'shared' ? 'Google 帳號設定' : '綁定 Google 帳號';
 }
 
-function renderPersonScroll() {
-    const distance = personStrip.scrollWidth - personStrip.clientWidth;
-    const atEnd = distance - personStrip.scrollLeft <= 1;
-    personScroll.hidden = !mobilePicker.matches || !personStrip.clientWidth || distance <= 1;
-    personScroll.dataset.atEnd = String(atEnd);
-    byId('person-scroll-label').textContent = atEnd ? '回到最前面' : '向右滑看更多人物';
-}
-
 function renderPersonSelection() {
     const entry = phase === 'ready' ? selectedPerson() : undefined;
     addForm.hidden = !entry;
     const prompt = byId('person-prompt');
     prompt.hidden = Boolean(entry) || phase !== 'ready';
-    prompt.textContent = people.length ? '點選上方的人物即可查看金額或新增記錄。' : '請回總覽新增人物。';
+    prompt.textContent = people.length ? '請回總覽點選人物旁的「＋」。' : '請回總覽新增人物。';
     byId('selected-person-name').textContent = entry ? labelFor(entry) : '所選人物';
     const meta = byId('selected-person-meta');
     const email = entry ? otherEmailFor(entry) : '';
@@ -236,38 +226,6 @@ function renderPersonSelection() {
     entrySharingButton.hidden = !entry || isSharedByOther(entry, account?.uid);
     entrySharingButton.disabled = !canManageSharing();
     entrySharingButton.textContent = sharingLabel(entry);
-    for (const button of personChoices.children) {
-        button.setAttribute('aria-pressed', String(button.dataset.personId === entry?.id));
-    }
-}
-
-function renderPersonPicker(sorted) {
-    const entries = phase === 'ready' ? sorted : [];
-    const roster = entries.map((entry) => ({id: entry.id, name: labelFor(entry), email: otherEmailFor(entry)}));
-    const key = JSON.stringify(roster);
-    if (key !== rosterKey) {
-        rosterKey = key;
-        personChoices.replaceChildren(
-            ...roster.map(({id, name, email}, index) => {
-                const button = document.createElement('button');
-                button.type = 'button';
-                button.className = 'person-choice';
-                button.dataset.personId = id;
-                button.setAttribute('aria-controls', 'add-form');
-                if (email) button.setAttribute('aria-label', name + '（' + email + '）');
-                const avatar = document.createElement('span');
-                avatar.className = 'avatar';
-                avatar.setAttribute('aria-hidden', 'true');
-                labelAvatar(avatar, name, index);
-                const label = document.createElement('span');
-                label.className = 'person-choice-name';
-                label.textContent = name;
-                button.append(avatar, label);
-                return button;
-            })
-        );
-    }
-    renderPersonSelection();
 }
 
 function renderRecentPeople() {
@@ -329,7 +287,7 @@ function render() {
     byId('data-notice').textContent = message;
     byId('data-notice').hidden = !message;
     personList.replaceChildren(...(waiting ? [] : sorted.map(rowFor)));
-    renderPersonPicker(sorted);
+    renderPersonSelection();
     renderRecentPeople();
     icons();
 }
@@ -361,6 +319,8 @@ function accountChanged(user) {
     unsubscribe?.();
     stopRecentPeople();
     if (account && user?.uid !== account.uid) {
+        recordHistory.signOut(account).catch(() => {});
+        recordHistory.reset();
         appView.hidden = true;
         accountMenu.open = false;
         nicknameDialog.close();
@@ -404,6 +364,7 @@ function accountChanged(user) {
     phase = 'loading';
     notice = '正在載入你的帳本…';
     render();
+    if (!historyView.hidden) recordHistory.open();
     unsubscribe = firebase.watch(
         user,
         (entries, fromCache, unavailable) => {
@@ -432,6 +393,9 @@ function loginMessage(error) {
 }
 
 function writeMessage(error) {
+    if (error.message === 'history-unavailable') return '暫時無法儲存紀錄，請稍後再試。';
+    if (error.message === 'auth-required') return '登入已失效，請重新登入。';
+    if (error.message === 'permission-denied') return '目前無法存取這筆共享欠款。';
     if (error.message === 'amount-limit') return '這位對象累計金額的絕對值超過 NT$ 99,999,999。';
     if (error.message === 'amount-changed') return '這筆欠款已更新或移除，請重新選擇人物。';
     if (error.message === 'invite-self') return '請輸入對方的 Google 信箱。';
@@ -478,23 +442,6 @@ function followSelection(previousId, nextId) {
     }
 }
 
-personChoices.addEventListener('click', (event) => {
-    const id = event.target.closest('[data-person-id]')?.dataset.personId;
-    if (id) selectPerson(id);
-});
-personStrip.addEventListener('scroll', renderPersonScroll, {passive: true});
-mobilePicker.addEventListener('change', renderPersonScroll);
-const personStripObserver = new ResizeObserver(renderPersonScroll);
-personStripObserver.observe(personStrip);
-personStripObserver.observe(personChoices);
-personScroll.addEventListener('click', () => {
-    const atEnd = personScroll.dataset.atEnd === 'true';
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    personStrip.scrollTo({
-        left: atEnd ? 0 : personStrip.scrollLeft + personStrip.clientWidth * 0.8,
-        behavior: reducedMotion ? 'instant' : 'smooth'
-    });
-});
 function openSharing(entry) {
     if (!entry || !canManageSharing() || isSharedByOther(entry, account?.uid)) return;
     sharing.show(entry);
@@ -601,9 +548,9 @@ addForm.addEventListener('submit', async (event) => {
     button.disabled = true;
     const uid = account.uid;
     try {
-        const balance = await firebase.adjustAmount(uid, entry, amount);
+        const settled = await recordHistory.adjust(account, entry, amount);
         if (account?.uid !== uid) return;
-        if (balance === 0) {
+        if (settled) {
             if (selectedPersonId === entry.id) selectPerson('');
             returnToOverview();
             toast('已結清 ' + labelFor(entry) + ' 的欠款，人物已移除。');
@@ -751,13 +698,18 @@ document.addEventListener(
 
 function syncNavigation() {
     const adding = window.location.hash === '#add';
+    const viewingHistory = window.location.hash === '#history';
     const addView = byId('add-view');
-    const changed = addView.hidden === adding;
+    const changed = addView.hidden === adding || historyView.hidden === viewingHistory;
     addView.hidden = !adding;
-    byId('overview-view').hidden = adding;
+    historyView.hidden = !viewingHistory;
+    byId('overview-view').hidden = adding || viewingHistory;
     if (changed && !appView.hidden) {
         window.scrollTo(0, 0);
-        byId(adding ? 'add-title' : 'overview-title').focus({preventScroll: true});
+        (viewingHistory ? byId('history-title') : byId(adding ? 'add-title' : 'overview-title')).focus({
+            preventScroll: true
+        });
+        if (viewingHistory) recordHistory.open();
     }
 }
 
