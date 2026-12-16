@@ -28,10 +28,6 @@ const byId = (id) => document.getElementById(id);
 const addForm = byId('add-form');
 const entryRenameButton = byId('entry-rename');
 const entrySharingButton = byId('entry-sharing');
-const personStrip = byId('person-strip');
-const personScroll = byId('person-scroll');
-const personChoices = byId('person-choices');
-const mobilePicker = window.matchMedia('(max-width: 720px), (pointer: coarse)');
 const personForm = byId('person-form');
 const personDialog = byId('person-dialog');
 const targetEmail = byId('target-email');
@@ -89,7 +85,6 @@ let sharedUnavailable = false;
 let renaming;
 let managedPersonId = '';
 let selectedPersonId = '';
-let rosterKey = '';
 let toastTimer;
 
 const connected = () => navigator.onLine && !snapshotFromCache && phase === 'ready';
@@ -215,20 +210,12 @@ function sharingLabel(entry) {
     return entry?.kind === 'shared' ? 'Google 帳號設定' : '綁定 Google 帳號';
 }
 
-function renderPersonScroll() {
-    const distance = personStrip.scrollWidth - personStrip.clientWidth;
-    const atEnd = distance - personStrip.scrollLeft <= 1;
-    personScroll.hidden = !mobilePicker.matches || !personStrip.clientWidth || distance <= 1;
-    personScroll.dataset.atEnd = String(atEnd);
-    byId('person-scroll-label').textContent = atEnd ? '回到最前面' : '向右滑看更多人物';
-}
-
 function renderPersonSelection() {
     const entry = phase === 'ready' ? selectedPerson() : undefined;
     addForm.hidden = !entry;
     const prompt = byId('person-prompt');
     prompt.hidden = Boolean(entry) || phase !== 'ready';
-    prompt.textContent = people.length ? '點選上方的人物即可查看金額或新增記錄。' : '請回總覽新增人物。';
+    prompt.textContent = people.length ? '請回總覽點選人物旁的「＋」。' : '請回總覽新增人物。';
     byId('selected-person-name').textContent = entry ? labelFor(entry) : '所選人物';
     const meta = byId('selected-person-meta');
     const email = entry ? otherEmailFor(entry) : '';
@@ -239,38 +226,6 @@ function renderPersonSelection() {
     entrySharingButton.hidden = !entry || isSharedByOther(entry, account?.uid);
     entrySharingButton.disabled = !canManageSharing();
     entrySharingButton.textContent = sharingLabel(entry);
-    for (const button of personChoices.children) {
-        button.setAttribute('aria-pressed', String(button.dataset.personId === entry?.id));
-    }
-}
-
-function renderPersonPicker(sorted) {
-    const entries = phase === 'ready' ? sorted : [];
-    const roster = entries.map((entry) => ({id: entry.id, name: labelFor(entry), email: otherEmailFor(entry)}));
-    const key = JSON.stringify(roster);
-    if (key !== rosterKey) {
-        rosterKey = key;
-        personChoices.replaceChildren(
-            ...roster.map(({id, name, email}, index) => {
-                const button = document.createElement('button');
-                button.type = 'button';
-                button.className = 'person-choice';
-                button.dataset.personId = id;
-                button.setAttribute('aria-controls', 'add-form');
-                if (email) button.setAttribute('aria-label', name + '（' + email + '）');
-                const avatar = document.createElement('span');
-                avatar.className = 'avatar';
-                avatar.setAttribute('aria-hidden', 'true');
-                labelAvatar(avatar, name, index);
-                const label = document.createElement('span');
-                label.className = 'person-choice-name';
-                label.textContent = name;
-                button.append(avatar, label);
-                return button;
-            })
-        );
-    }
-    renderPersonSelection();
 }
 
 function renderRecentPeople() {
@@ -332,7 +287,7 @@ function render() {
     byId('data-notice').textContent = message;
     byId('data-notice').hidden = !message;
     personList.replaceChildren(...(waiting ? [] : sorted.map(rowFor)));
-    renderPersonPicker(sorted);
+    renderPersonSelection();
     renderRecentPeople();
     icons();
 }
@@ -487,23 +442,6 @@ function followSelection(previousId, nextId) {
     }
 }
 
-personChoices.addEventListener('click', (event) => {
-    const id = event.target.closest('[data-person-id]')?.dataset.personId;
-    if (id) selectPerson(id);
-});
-personStrip.addEventListener('scroll', renderPersonScroll, {passive: true});
-mobilePicker.addEventListener('change', renderPersonScroll);
-const personStripObserver = new ResizeObserver(renderPersonScroll);
-personStripObserver.observe(personStrip);
-personStripObserver.observe(personChoices);
-personScroll.addEventListener('click', () => {
-    const atEnd = personScroll.dataset.atEnd === 'true';
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    personStrip.scrollTo({
-        left: atEnd ? 0 : personStrip.scrollLeft + personStrip.clientWidth * 0.8,
-        behavior: reducedMotion ? 'instant' : 'smooth'
-    });
-});
 function openSharing(entry) {
     if (!entry || !canManageSharing() || isSharedByOther(entry, account?.uid)) return;
     sharing.show(entry);
