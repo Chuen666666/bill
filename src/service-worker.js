@@ -43,3 +43,35 @@ self.addEventListener('fetch', (event) => {
         );
     }
 });
+
+self.addEventListener('push', (event) => {
+    let id;
+    try {
+        id = event.data?.json().id;
+    } catch {
+        id = undefined;
+    }
+    event.waitUntil(
+        self.registration.showNotification('欠款帳本', {
+            body: '你有一筆新的共享欠款紀錄。',
+            icon: new URL('icons/icon-192.png', home).href,
+            tag: typeof id === 'string' ? 'bill-record-' + id : 'bill-record'
+        })
+    );
+});
+
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    const target = new URL('#history', home).href;
+    event.waitUntil(
+        (async () => {
+            const windows = await self.clients.matchAll({type: 'window', includeUncontrolled: true});
+            const existing = windows.find(({url}) => url.startsWith(home));
+            if (existing) {
+                const client = await existing.navigate(target);
+                if (client) return client.focus();
+            }
+            return self.clients.openWindow(target);
+        })()
+    );
+});
