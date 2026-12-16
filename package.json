@@ -14,7 +14,9 @@
     },
     "dependencies": {
         "firebase": "^13.4.0",
-        "lucide": "^1.0.0"
+        "jose": "^6.3.1",
+        "lucide": "^1.0.0",
+        "web-push": "^4.0.0"
     },
     "devDependencies": {
         "jsonc-parser": "^3.3.1",
