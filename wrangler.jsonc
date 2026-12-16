@@ -1,8 +1,16 @@
 {
     "name": "bill",
+    "main": "worker/index.js",
     "compatibility_date": "2026-12-07",
+    "compatibility_flags": [
+        "nodejs_compat"
+    ],
     "assets": {
-        "directory": "./dist"
+        "directory": "./dist",
+        "binding": "ASSETS",
+        "run_worker_first": [
+            "/api/*"
+        ]
     },
     "routes": [
         {
@@ -11,5 +19,11 @@
         }
     ],
     "workers_dev": false,
+    "keep_vars": true,
+    "triggers": {
+        "crons": [
+            "*/5 * * * *"
+        ]
+    },
     "previews": {}
 }
