@@ -77,12 +77,9 @@
                 <div id="overview-view">
                     <div class="page-heading">
                         <h1 id="overview-title" tabindex="-1">欠款總覽</h1>
-                        <div class="overview-actions">
-                            <a class="button secondary" href="#history">紀錄</a>
-                            <button class="button primary" id="new-person-button" type="button" aria-haspopup="dialog">
-                                <i data-lucide="plus" aria-hidden="true"></i> 新增人物
-                            </button>
-                        </div>
+                        <button class="button primary" id="new-person-button" type="button" aria-haspopup="dialog">
+                            <i data-lucide="plus" aria-hidden="true"></i> 新增人物
+                        </button>
                     </div>
                     <section class="balance-card" id="net-balance-card" aria-labelledby="balance-label">
                         <div class="balance-content">
@@ -100,21 +97,6 @@
                         <ul id="person-list" class="person-list" aria-label="各人的欠款金額"></ul>
                         <p class="empty" id="empty" hidden>目前沒有欠款紀錄。</p>
                     </section>
-                </div>
-                <div id="history-view" hidden>
-                    <div class="page-heading">
-                        <h1 id="history-title" tabindex="-1">紀錄</h1>
-                        <a class="button secondary" href="#overview">返回總覽</a>
-                    </div>
-                    <div class="history-controls">
-                        <p class="field-hint">最近七天內的最新 100 筆</p>
-                        <button class="button secondary" id="history-push-button" type="button" disabled>
-                            開啟推播
-                        </button>
-                    </div>
-                    <p class="field-hint" id="history-push-status" role="status"></p>
-                    <p class="empty" id="history-status" role="status"></p>
-                    <ul class="history-list" id="history-list" aria-label="新增欠款紀錄"></ul>
                 </div>
                 <div class="entry-view" id="add-view" hidden>
                     <div class="page-heading">

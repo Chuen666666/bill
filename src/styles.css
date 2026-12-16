@@ -287,62 +287,6 @@ main.frame {
   text-decoration: none;
 }
 
-.overview-actions, .history-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-}
-
-.history-controls {
-  justify-content: space-between;
-}
-
-.history-list {
-  margin: 16px 0 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--line);
-}
-
-.history-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px 12px;
-  align-items: baseline;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--line);
-  overflow-wrap: anywhere;
-}
-
-.history-row time {
-  grid-column: 1 / -1;
-  color: var(--muted);
-  font-size: .875rem;
-}
-
-.history-row .field-hint {
-  grid-column: 1 / -1;
-}
-
-.history-amount {
-  color: var(--muted);
-  font-family: var(--amount-font);
-  white-space: nowrap;
-}
-
-.history-amount[data-value-sign="1"] {
-  color: var(--avatar-rose);
-}
-
-.history-amount[data-value-sign="-1"] {
-  color: var(--emphasis);
-}
-
-#history-status:empty, #history-push-status:empty {
-  display: none;
-}
-
 h1, h2, p {
   margin: 0;
 }

@@ -10,7 +10,7 @@ import {
     signOut,
     updateProfile
 } from 'firebase/auth';
-import {googleEmail, makeKey, personKey, personName, sumAmounts, validAmount} from './ledger.js';
+import {googleEmail, makeKey, personKey, personName, relativeAmount, sumAmounts, validAmount} from './ledger.js';
 
 const hasPerson = (entry) => entry.amount !== 0 || entry.awaitingFirstRecord === true;
 
@@ -380,6 +380,13 @@ export async function connectFirebase(config) {
         });
     }
 
+    function adjustAmount(uid, entry, increment) {
+        if (!validAmount(increment, {allowZero: false})) throw new Error('invalid-entry');
+        return updateAmount(uid, entry, (current) =>
+            sumAmounts([current.amount, relativeAmount(entry, uid, increment)])
+        );
+    }
+
     async function changeRecipient(uid, entry, email) {
         const targetEmail = googleEmail(email);
         if (!targetEmail || targetEmail.length > 254) throw new Error('invalid-entry');
@@ -437,6 +444,7 @@ export async function connectFirebase(config) {
         createPerson,
         renamePerson,
         bindPerson,
+        adjustAmount,
         changeRecipient,
         unlink
     };
