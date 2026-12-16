@@ -5,7 +5,6 @@ import {defineConfig} from 'vite';
 const read = (path) => readFileSync(new URL(path, import.meta.url));
 
 export default defineConfig({
-    server: {proxy: {'/api': 'http://127.0.0.1:8787'}},
     plugins: [
         {
             name: 'bill-service-worker',
