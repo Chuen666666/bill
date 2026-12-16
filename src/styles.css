@@ -360,27 +360,13 @@ h1 {
 }
 
 .entry-person {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: 10px;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
   margin-bottom: 12px;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;
-}
-
-.entry-person-summary {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-
-.entry-person-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 
 .entry-person h2 {
