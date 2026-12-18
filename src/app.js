@@ -166,6 +166,8 @@ function rowFor(entry, index) {
         button.addEventListener('click', () => {
             selectPerson(entry.id);
             window.location.hash = '#add';
+            // Focus the amount field within the same tap or click.
+            syncNavigation();
         });
         row.append(button);
     }
@@ -698,9 +700,9 @@ function syncNavigation() {
     byId('overview-view').hidden = adding || viewingHistory;
     if (changed && !appView.hidden) {
         window.scrollTo(0, 0);
-        (viewingHistory ? byId('history-title') : byId(adding ? 'add-title' : 'overview-title')).focus({
-            preventScroll: true
-        });
+        const title = byId(viewingHistory ? 'history-title' : adding ? 'add-title' : 'overview-title');
+        const focusTarget = adding && !addForm.hidden ? addForm.elements.amount : title;
+        focusTarget.focus({preventScroll: true});
         if (viewingHistory) recordHistory.open();
     }
 }
