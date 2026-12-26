@@ -7,13 +7,18 @@ export function setupAmountKeypads() {
         const form = keypad.closest('form');
         const input = form.elements.amount;
         const caret = form.querySelector('[data-amount-caret]');
+        const submit = form.querySelector('.amount-submit');
         keypad.append(template.content.cloneNode(true));
         caret.append(caretTemplate.content.cloneNode(true));
 
         function syncKeyboard() {
-            keypad.hidden = !compact.matches;
+            const useKeypad = compact.matches;
+            keypad.hidden = !useKeypad;
             caret.hidden = keypad.hidden;
-            input.inputMode = compact.matches ? 'none' : 'text';
+            input.inputMode = useKeypad ? 'none' : 'text';
+            // Use the same submit button in both layouts to preserve validation and pending state.
+            const submitContainer = useKeypad ? keypad : form;
+            if (submit.parentElement !== submitContainer) submitContainer.append(submit);
         }
 
         // Keep the caret in the expression when a pointer taps a key.
