@@ -132,7 +132,10 @@
                                     <strong id="selected-balance"></strong>
                                 </p>
                             </div>
-                            <label for="amount">新增記錄</label>
+                            <div class="amount-heading">
+                                <label for="amount">新增記錄</label>
+                                <p class="field-hint" id="amount-hint">金額會加到目前餘額。</p>
+                            </div>
                             <div class="amount-field">
                                 <span aria-hidden="true">NT$</span
                                 ><input
@@ -147,9 +150,6 @@
                                     required
                                 />
                             </div>
-                            <p class="field-hint" id="amount-hint">
-                                這筆金額會加到目前餘額，負數會扣減。可輸入小數或算式，例如 (100 + 20) ÷ 8。
-                            </p>
                             <div class="amount-preview">
                                 <output class="amount-result" name="result" for="amount">NT$ 0</output>
                                 <div
@@ -160,6 +160,7 @@
                                     hidden
                                 ></div>
                             </div>
+                            <p class="form-error" role="alert" hidden></p>
                             <div
                                 class="amount-keypad"
                                 data-amount-keypad
@@ -167,8 +168,10 @@
                                 aria-label="金額鍵盤"
                                 hidden
                             ></div>
-                            <p class="form-error" role="alert" hidden></p>
-                            <button class="button primary" type="submit"><i data-lucide="plus"></i> 儲存記錄</button>
+                            <button class="button primary amount-submit" type="submit">
+                                <span class="save-label">儲存記錄</span>
+                                <span class="enter-label">Enter <small>儲存</small></span>
+                            </button>
                         </form>
                     </div>
                 </div>
@@ -324,25 +327,27 @@
             <button type="button" data-key="right" aria-label="游標右移">→</button>
         </template>
         <template id="amount-keypad">
+            <div class="amount-tools">
+                <button type="button" class="key-operator" data-key="(" aria-label="左括號">(</button>
+                <button type="button" class="key-operator" data-key=")" aria-label="右括號">)</button>
+                <button type="button" class="key-operator" data-key="÷" aria-label="除">÷</button>
+                <button type="button" class="key-operator" data-key="×" aria-label="乘">×</button>
+                <button type="button" class="key-clear" data-key="clear">清除</button>
+                <button type="button" data-key="delete" aria-label="退格">⌫</button>
+            </div>
             <button type="button" data-key="7">7</button>
             <button type="button" data-key="8">8</button>
             <button type="button" data-key="9">9</button>
-            <button type="button" class="key-operator" data-key="÷" aria-label="除">÷</button>
-            <button type="button" class="key-operator" data-key="(" aria-label="左括號">(</button>
+            <button type="button" class="key-operator" data-key="−" aria-label="減">−</button>
             <button type="button" data-key="4">4</button>
             <button type="button" data-key="5">5</button>
             <button type="button" data-key="6">6</button>
-            <button type="button" class="key-operator" data-key="×" aria-label="乘">×</button>
-            <button type="button" class="key-operator" data-key=")" aria-label="右括號">)</button>
+            <button type="button" class="key-operator" data-key="+" aria-label="加">+</button>
             <button type="button" data-key="1">1</button>
             <button type="button" data-key="2">2</button>
             <button type="button" data-key="3">3</button>
-            <button type="button" class="key-operator" data-key="−" aria-label="減">−</button>
-            <button type="button" class="key-operator" data-key="delete" aria-label="退格">⌫</button>
             <button type="button" class="key-zero" data-key="0">0</button>
             <button type="button" data-key="." aria-label="小數點">.</button>
-            <button type="button" class="key-operator" data-key="+" aria-label="加">+</button>
-            <button type="button" class="key-operator key-clear" data-key="clear">清除</button>
         </template>
         <script type="module" src="/src/app.js"></script>
     </body>

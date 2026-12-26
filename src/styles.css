@@ -388,14 +388,28 @@ h1 {
   font-size: 1.1rem;
 }
 
-.amount-keypad {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
-  margin-block: 8px 12px;
+.amount-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
 }
 
-.amount-keypad button, .amount-caret button {
+.amount-keypad {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.amount-tools {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.amount-keypad [data-key], .amount-caret button {
   min-height: 44px;
   padding: 4px;
   border: 1px solid var(--line);
@@ -412,7 +426,7 @@ h1 {
   color: var(--emphasis);
 }
 
-.amount-keypad button:active, .amount-caret button:active {
+.amount-keypad [data-key]:active, .amount-caret button:active {
   border-color: var(--focus);
   background: var(--hover);
 }
@@ -421,8 +435,24 @@ h1 {
   grid-column: span 2;
 }
 
-.amount-keypad .key-clear {
+.amount-keypad button.key-clear {
   font-size: .875rem;
+}
+
+.amount-submit .enter-label, .amount-keypad .save-label {
+  display: none;
+}
+
+.amount-keypad .amount-submit {
+  grid-column: 4;
+  grid-row: 4 / span 2;
+  padding: 4px;
+}
+
+.amount-keypad .enter-label {
+  display: grid;
+  gap: 2px;
+  line-height: 1.2;
 }
 
 .notice {
@@ -615,7 +645,7 @@ input::placeholder {
   gap: 6px;
 }
 
-#add-form .primary {
+#add-form > .amount-submit {
   width: 100%;
   margin-top: 8px;
 }
@@ -1002,5 +1032,73 @@ dialog input {
 
   dialog {
     padding: 16px;
+  }
+}
+
+@media (max-width: 720px), (pointer: coarse) {
+  .record-open main.frame {
+    padding-block: 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .entry-view .page-heading {
+    margin-bottom: 8px;
+  }
+
+  .entry-view .input-card {
+    padding: 10px;
+  }
+
+  .entry-person {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 2px 8px;
+    margin-bottom: 0;
+    padding-bottom: 6px;
+  }
+
+  .entry-person .field-hint {
+    grid-column: 1 / -1;
+  }
+
+  .entry-person .entry-balance {
+    grid-area: 1 / 2;
+    justify-content: end;
+    gap: 4px;
+  }
+
+  #add-form {
+    gap: 4px;
+  }
+}
+
+@media (max-width: 720px) and (max-height: 600px), (pointer: coarse) and (max-height: 600px) {
+  .record-open .topbar {
+    display: none;
+  }
+
+  .record-open main.frame {
+    padding-top: calc(8px + env(safe-area-inset-top, 0px));
+  }
+}
+
+@media (max-width: 720px) and (max-height: 520px), (pointer: coarse) and (max-height: 520px) {
+  .amount-keypad [data-key], .amount-caret button {
+    min-height: 40px;
+  }
+}
+
+@media (min-width: 540px) and (max-height: 520px) and (pointer: coarse) {
+  #add-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+  }
+
+  #add-form > :not(.amount-keypad) {
+    grid-column: 1;
+  }
+
+  .amount-keypad {
+    grid-area: 1 / 2 / span 5;
+    align-self: start;
   }
 }

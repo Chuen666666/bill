@@ -695,6 +695,7 @@ function syncNavigation() {
     const viewingHistory = window.location.hash === '#history';
     const addView = byId('add-view');
     const changed = addView.hidden === adding || historyView.hidden === viewingHistory;
+    appView.classList.toggle('record-open', adding);
     addView.hidden = !adding;
     historyView.hidden = !viewingHistory;
     byId('overview-view').hidden = adding || viewingHistory;
