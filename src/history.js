@@ -10,16 +10,21 @@ const time = new Intl.DateTimeFormat('zh-TW', {
 });
 const subscriptionAccount = 'bill-push-account';
 
-async function request(user, path = '', method = 'GET', data) {
+async function request(user, path = '', method = 'GET', data, headers = {}) {
     const response = await fetch('/api/history' + path, {
         method,
-        headers: {Authorization: 'Bearer ' + (await user.getIdToken()), 'Content-Type': 'application/json'},
+        headers: {...headers, Authorization: 'Bearer ' + (await user.getIdToken()), 'Content-Type': 'application/json'},
         body: data === undefined ? undefined : JSON.stringify(data),
         cache: 'no-store',
+        keepalive: Boolean(data?.requestId),
         signal: AbortSignal.timeout(20000)
     });
     const result = await response.json().catch(() => null);
-    if (!response.ok || !result) throw new Error(result?.error ?? 'history-unavailable');
+    if (!response.ok || !result) {
+        const error = new Error(result?.error ?? 'history-unavailable');
+        error.failureNotified = response.headers.has('X-Bill-Failure-Notified');
+        throw error;
+    }
     return result;
 }
 
@@ -31,7 +36,6 @@ export function setupHistory(currentAccount) {
     const pushStatus = byId('history-push-status');
     let generation = 0;
     let push;
-    let pending;
 
     function render(records) {
         list.replaceChildren(
@@ -173,7 +177,6 @@ export function setupHistory(currentAccount) {
         },
         reset() {
             generation++;
-            pending = undefined;
             push = undefined;
             list.replaceChildren();
             status.textContent = '';
@@ -185,21 +188,28 @@ export function setupHistory(currentAccount) {
             if (!('serviceWorker' in navigator) || localStorage.getItem(subscriptionAccount) !== user.uid) return;
             await removeSubscription(user, await navigator.serviceWorker.getRegistration());
         },
-        async adjust(user, entry, amount) {
-            const key = JSON.stringify([user.uid, entry.id, entry.kind, amount, entry.targetEmail]);
-            if (pending?.key !== key) pending = {key, requestId: crypto.randomUUID(), requestedAt: Date.now()};
-            const attempt = pending;
-            const response = await request(user, '', 'POST', {
-                requestId: attempt.requestId,
-                requestedAt: attempt.requestedAt,
-                id: entry.id,
-                kind: entry.kind,
-                targetEmail: entry.targetEmail,
-                amount
-            });
-            if (typeof response.settled !== 'boolean') throw new Error('history-unavailable');
-            if (pending === attempt) pending = undefined;
-            return response.settled;
+        refresh,
+        async adjust(user, payload) {
+            const notify =
+                'serviceWorker' in navigator &&
+                window.Notification?.permission === 'granted' &&
+                localStorage.getItem(subscriptionAccount) === user.uid;
+            try {
+                const headers = notify ? {'X-Bill-Failure-Notice': payload.requestId} : {};
+                const response = await request(user, '', 'POST', payload, headers);
+                if (typeof response.settled !== 'boolean') throw new Error('history-unavailable');
+                return response.settled;
+            } catch (error) {
+                if (notify && !error.failureNotified && currentAccount()?.uid === user.uid) {
+                    navigator.serviceWorker
+                        .getRegistration()
+                        .then((registration) =>
+                            registration?.active?.postMessage({type: 'record-save-failed', id: payload.requestId})
+                        )
+                        .catch(() => {});
+                }
+                throw error;
+            }
         }
     };
 }

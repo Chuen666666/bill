@@ -84,6 +84,7 @@ let renaming;
 let managedPersonId = '';
 let selectedPersonId = '';
 let toastTimer;
+const adjustments = new Map();
 
 const connected = () => navigator.onLine && !snapshotFromCache && phase === 'ready';
 const canManageSharing = () => connected() && !sharedUnavailable;
@@ -144,7 +145,7 @@ function rowFor(entry, index) {
     const name = labelFor(entry);
     const identity = row.querySelector('.person-identity');
     identity.setAttribute('aria-label', '「' + name + '」的人物設定');
-    identity.disabled = !connected();
+    identity.disabled = !connected() || adjustments.has(entry.id);
     identity.addEventListener('click', () => openPersonSettings(entry));
     labelAvatar(row.querySelector('.avatar'), name, index);
     row.querySelector('.person-name').textContent = name;
@@ -159,7 +160,7 @@ function rowFor(entry, index) {
         const button = document.createElement('button');
         button.className = 'icon-button record-button';
         button.type = 'button';
-        button.disabled = !navigator.onLine || snapshotFromCache;
+        button.disabled = !connected() || adjustments.has(entry.id);
         button.setAttribute('aria-label', '新增「' + name + '」的記錄');
         button.title = '新增記錄';
         button.innerHTML = '<i data-lucide="plus" aria-hidden="true"></i>';
@@ -263,14 +264,47 @@ function stopRecentPeople() {
     renderRecentPeople();
 }
 
+function renderSaveStatus() {
+    const status = byId('save-status');
+    status.hidden = !adjustments.size;
+    status.replaceChildren();
+    for (const attempt of adjustments.values()) {
+        const line = document.createElement('div');
+        line.textContent = attempt.name + ' · ' + (attempt.error || '同步中…');
+        if (attempt.error) {
+            const retry = document.createElement('button');
+            retry.type = 'button';
+            retry.className = 'button secondary';
+            retry.textContent = '重試';
+            retry.disabled = !connected() || attempt.expired;
+            retry.addEventListener('click', () => sendAdjustment(attempt));
+            const dismiss = document.createElement('button');
+            dismiss.type = 'button';
+            dismiss.className = 'button secondary';
+            dismiss.textContent = '關閉提示';
+            dismiss.addEventListener('click', () => {
+                adjustments.delete(attempt.payload.id);
+                render();
+            });
+            line.append('（' + attempt.expression + '） ', retry, ' ', dismiss);
+        }
+        status.append(line);
+    }
+}
+
 function render() {
     authView.hidden = Boolean(account);
     appView.hidden = !account;
     ledgerMain.hidden = !account;
     renderAuth();
-    const sorted = sortPeople(people, labelFor);
+    const projected = people.flatMap((entry) => {
+        const attempt = adjustments.get(entry.id);
+        if (!attempt?.project) return [entry];
+        return attempt.balance === 0 ? [] : [{...entry, amount: attempt.balance}];
+    });
+    const sorted = sortPeople(projected, labelFor);
     const waiting = !account || phase !== 'ready';
-    const net = waiting ? 0 : sumAmounts(people.map(amountForViewer));
+    const net = waiting ? 0 : sumAmounts(projected.map(amountForViewer));
     byId('total').textContent = waiting ? '—' : signedNumber.format(net);
     byId('net-balance-card').dataset.valueSign = String(Math.sign(net));
     const netStatus = byId('net-balance-status');
@@ -283,6 +317,7 @@ function render() {
     byId('data-notice').textContent = message;
     byId('data-notice').hidden = !message;
     personList.replaceChildren(...(waiting ? [] : sorted.map(rowFor)));
+    renderSaveStatus();
     renderPersonSelection();
     renderRecentPeople();
     icons();
@@ -315,6 +350,7 @@ function accountChanged(user) {
     unsubscribe?.();
     stopRecentPeople();
     if (account && user?.uid !== account.uid) {
+        adjustments.clear();
         recordHistory.signOut(account).catch(() => {});
         recordHistory.reset();
         appView.hidden = true;
@@ -366,6 +402,11 @@ function accountChanged(user) {
         (entries, fromCache, unavailable) => {
             if (account?.uid !== user.uid || (fromCache && phase !== 'ready')) return;
             people = entries;
+            for (const attempt of adjustments.values()) {
+                const current = personById(attempt.payload.id);
+                if (current?.amount !== attempt.entry.amount || current?.targetEmail !== attempt.payload.targetEmail)
+                    attempt.project = false;
+            }
             snapshotFromCache = fromCache;
             sharedUnavailable = Boolean(unavailable);
             phase = 'ready';
@@ -513,7 +554,40 @@ personForm.addEventListener('submit', async (event) => {
     }
 });
 
-addForm.addEventListener('submit', async (event) => {
+async function sendAdjustment(attempt) {
+    const {entry, payload, name} = attempt;
+    if (attempt.sending || adjustments.get(entry.id) !== attempt) return;
+    attempt.sending = true;
+    attempt.error = '';
+    render();
+    const user = account;
+    try {
+        const settled = await recordHistory.adjust(user, payload);
+        if (adjustments.get(entry.id) !== attempt) return;
+        // The HTTP acknowledgement can arrive before Firestore's listener sees the commit.
+        if (attempt.project) await firebase.syncPerson(user.uid, entry).catch(() => {});
+        if (adjustments.get(entry.id) !== attempt) return;
+        adjustments.delete(entry.id);
+        toast(settled ? '已結清 ' + name + ' 的欠款。' : '已新增 ' + name + ' 的記錄。');
+        recordHistory.refresh();
+    } catch (error) {
+        if (adjustments.get(entry.id) !== attempt) return;
+        attempt.project = false;
+        attempt.expired = error.message === 'invalid-entry';
+        attempt.error = attempt.expired
+            ? '這筆請求已失效，請查看紀錄後再新增。'
+            : ['TypeError', 'TimeoutError', 'AbortError'].includes(error.name) ||
+                error.message === 'history-unavailable'
+              ? '尚未確認是否儲存，可安全重試。'
+              : writeMessage(error);
+        toast(name + ' · ' + attempt.error);
+    } finally {
+        attempt.sending = false;
+        if (account?.uid === user.uid) render();
+    }
+}
+
+addForm.addEventListener('submit', (event) => {
     event.preventDefault();
     if (!account) return;
     setError(addForm);
@@ -537,30 +611,22 @@ addForm.addEventListener('submit', async (event) => {
         setError(addForm, '帳本載入後即可新增記錄。');
         return;
     }
-    const button = event.submitter;
-    if (button.disabled) return;
-    button.disabled = true;
-    const uid = account.uid;
-    try {
-        const settled = await recordHistory.adjust(account, entry, amount);
-        if (account?.uid !== uid) return;
-        if (settled) {
-            if (selectedPersonId === entry.id) selectPerson('');
-            returnToOverview();
-            toast('已結清 ' + labelFor(entry) + ' 的欠款，人物已移除。');
-            return;
-        }
-        if (selectedPersonId === entry.id && input.value === expression) {
-            input.value = '';
-            renderAmountPreview(addForm);
-        }
-        returnToOverview();
-        toast('已新增 ' + labelFor(entry) + ' 的記錄。');
-    } catch (error) {
-        if (account?.uid === uid) setError(addForm, writeMessage(error));
-    } finally {
-        button.disabled = false;
-    }
+    if (adjustments.has(entry.id)) return;
+    const balance = sumAmounts([entry.amount, relativeAmount(entry, account.uid, amount)]);
+    if (!validAmount(balance)) return setError(addForm, writeMessage(new Error('amount-limit')));
+    const payload = {
+        requestId: crypto.randomUUID(),
+        requestedAt: Date.now(),
+        id: entry.id,
+        kind: entry.kind,
+        targetEmail: entry.targetEmail,
+        amount
+    };
+    const attempt = {entry, payload, balance, expression, name: labelFor(entry), project: true};
+    adjustments.set(entry.id, attempt);
+    selectPerson('');
+    returnToOverview();
+    sendAdjustment(attempt);
 });
 
 renameForm.addEventListener('submit', async (event) => {
@@ -715,6 +781,9 @@ function returnToOverview() {
 }
 
 window.addEventListener('hashchange', syncNavigation);
+navigator.serviceWorker?.addEventListener('message', (event) => {
+    if (event.data?.type === 'open-save-failures') window.location.hash = adjustments.size ? '#overview' : '#history';
+});
 window.addEventListener('online', render);
 window.addEventListener('offline', render);
 syncNavigation();
