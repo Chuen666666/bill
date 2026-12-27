@@ -150,16 +150,7 @@
                                     required
                                 />
                             </div>
-                            <div class="amount-preview">
-                                <output class="amount-result" name="result" for="amount">NT$ 0</output>
-                                <div
-                                    class="amount-caret"
-                                    data-amount-caret
-                                    role="group"
-                                    aria-label="移動游標"
-                                    hidden
-                                ></div>
-                            </div>
+                            <output class="amount-result" name="result" for="amount">NT$ 0</output>
                             <p class="form-error" role="alert" hidden></p>
                             <div
                                 class="amount-keypad"
@@ -168,9 +159,19 @@
                                 aria-label="金額鍵盤"
                                 hidden
                             ></div>
-                            <button class="button primary amount-submit" type="submit">
+                            <button class="button primary amount-submit" type="submit" aria-label="儲存記錄">
                                 <span class="save-label">儲存記錄</span>
-                                <span class="enter-label">Enter <small>儲存</small></span>
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <path d="M20 5v7a2 2 0 0 1-2 2H4m6-6-6 6 6 6" />
+                                </svg>
                             </button>
                         </form>
                     </div>
@@ -322,10 +323,6 @@
                 <div class="toast" id="toast" inert hidden></div>
             </div>
         </div>
-        <template id="amount-caret">
-            <button type="button" data-key="left" aria-label="游標左移">←</button>
-            <button type="button" data-key="right" aria-label="游標右移">→</button>
-        </template>
         <template id="amount-keypad">
             <div class="amount-tools">
                 <button type="button" class="key-operator" data-key="(" aria-label="左括號">(</button>
@@ -346,8 +343,14 @@
             <button type="button" data-key="1">1</button>
             <button type="button" data-key="2">2</button>
             <button type="button" data-key="3">3</button>
-            <button type="button" class="key-zero" data-key="0">0</button>
             <button type="button" data-key="." aria-label="小數點">.</button>
+            <div class="keypad-bottom">
+                <button type="button" data-key="left" aria-label="游標左移">←</button>
+                <button type="button" class="key-zero" data-key="0" aria-describedby="zero-hint" aria-label="0">
+                    0 <small id="zero-hint">長按移動游標</small>
+                </button>
+                <button type="button" data-key="right" aria-label="游標右移">→</button>
+            </div>
         </template>
         <script type="module" src="/src/app.js"></script>
     </body>
