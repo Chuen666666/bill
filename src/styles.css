@@ -409,7 +409,7 @@ h1 {
   gap: 4px;
 }
 
-.amount-keypad [data-key], .amount-caret button {
+.amount-keypad [data-key] {
   min-height: 44px;
   padding: 4px;
   border: 1px solid var(--line);
@@ -426,33 +426,49 @@ h1 {
   color: var(--emphasis);
 }
 
-.amount-keypad [data-key]:active, .amount-caret button:active {
+.amount-keypad [data-key]:active, .amount-keypad .key-zero.is-tracking {
   border-color: var(--focus);
   background: var(--hover);
 }
 
+.keypad-bottom {
+  grid-column: span 3;
+  display: grid;
+  grid-template-columns: minmax(44px, 1fr) minmax(0, 2fr) minmax(44px, 1fr);
+  gap: 4px;
+}
+
 .amount-keypad .key-zero {
-  grid-column: span 2;
+  display: grid;
+  align-content: center;
+  line-height: 1;
+  gap: 2px;
+  touch-action: none;
+  user-select: none;
+}
+
+.key-zero small {
+  font-size: .6875rem;
+  font-weight: 500;
 }
 
 .amount-keypad button.key-clear {
   font-size: .875rem;
 }
 
-.amount-submit .enter-label, .amount-keypad .save-label {
+.amount-submit svg, .amount-keypad .save-label {
   display: none;
 }
 
 .amount-keypad .amount-submit {
-  grid-column: 4;
-  grid-row: 4 / span 2;
   padding: 4px;
+  border-radius: 4px;
 }
 
-.amount-keypad .enter-label {
-  display: grid;
-  gap: 2px;
-  line-height: 1.2;
+.amount-keypad .amount-submit svg {
+  display: block;
+  width: 22px;
+  height: 22px;
 }
 
 .notice {
@@ -907,25 +923,6 @@ dialog input {
   font-size: .875rem;
 }
 
-.amount-preview, .amount-caret {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.amount-preview {
-  justify-content: space-between;
-}
-
-.amount-caret {
-  flex: none;
-}
-
-.amount-caret button {
-  width: 44px;
-  color: var(--emphasis);
-}
-
 .amount-result {
   display: block;
   min-width: 0;
@@ -1082,7 +1079,7 @@ dialog input {
 }
 
 @media (max-width: 720px) and (max-height: 520px), (pointer: coarse) and (max-height: 520px) {
-  .amount-keypad [data-key], .amount-caret button {
+  .amount-keypad [data-key] {
     min-height: 40px;
   }
 }
