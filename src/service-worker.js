@@ -29,10 +29,51 @@ async function loadPage(request) {
     }
 }
 
+const failureType = 'record-save-failed';
+
+async function notifySaveFailure(id, clientId) {
+    if (!/^[a-f0-9-]{36}$/u.test(id)) return;
+    await self.registration.showNotification('欠款帳本', {
+        body: '有一筆記錄無法確認儲存，請開啟帳本查看。',
+        tag: 'bill-save-failed-' + id,
+        icon: new URL('icons/icon-192.png', home).href,
+        data: {type: failureType, clientId}
+    });
+}
+
+self.addEventListener('message', (event) => {
+    if (event.data?.type === failureType && event.source?.url && new URL(event.source.url).origin === homeUrl.origin)
+        event.waitUntil(notifySaveFailure(event.data.id, event.source.id));
+});
+
+async function sendAdjustment(request, clientId) {
+    let response;
+    try {
+        response = await fetch(request);
+        if (response.ok && typeof (await response.clone().json()).settled === 'boolean') return response;
+    } catch {
+        // A lost reply can follow a successful commit. The UI retries with the original request ID.
+    }
+    if (!response || response.ok) response = Response.json({error: 'history-unavailable'}, {status: 503});
+    try {
+        await notifySaveFailure(request.headers.get('X-Bill-Failure-Notice'), clientId);
+    } catch {
+        return response;
+    }
+    const headers = new Headers(response.headers);
+    headers.set('X-Bill-Failure-Notified', '1');
+    return new Response(response.body, {status: response.status, headers});
+}
+
 self.addEventListener('fetch', (event) => {
     const {request} = event;
     const url = new URL(request.url);
-    if (request.method !== 'GET' || url.origin !== homeUrl.origin) return;
+    if (url.origin !== homeUrl.origin) return;
+    if (request.method === 'POST' && url.pathname === '/api/history' && request.headers.has('X-Bill-Failure-Notice')) {
+        event.respondWith(sendAdjustment(request, event.clientId));
+        return;
+    }
+    if (request.method !== 'GET') return;
 
     if (request.mode === 'navigate' && url.pathname === homeUrl.pathname) {
         event.respondWith(loadPage(request));
@@ -65,6 +106,13 @@ self.addEventListener('notificationclick', (event) => {
     const target = new URL('#history', home).href;
     event.waitUntil(
         (async () => {
+            if (event.notification.data?.type === failureType) {
+                const source = await self.clients.get(event.notification.data.clientId);
+                if (source) {
+                    source.postMessage({type: 'open-save-failures'});
+                    return source.focus();
+                }
+            }
             const windows = await self.clients.matchAll({type: 'window', includeUncontrolled: true});
             const existing = windows.find(({url}) => url.startsWith(home));
             if (existing) {

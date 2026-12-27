@@ -432,6 +432,7 @@ export async function connectFirebase(config) {
         signIn: () => signInWithPopup(auth, provider, browserPopupRedirectResolver),
         signOut: () => signOut(auth),
         updateNickname: (user, displayName) => updateProfile(user, {displayName}),
+        syncPerson: (uid, entry) => getDocFromServer(doc(entry.kind === 'shared' ? shares : people(uid), entry.id)),
         watch,
         watchRecent,
         createPerson,
