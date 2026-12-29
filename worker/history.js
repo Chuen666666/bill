@@ -9,8 +9,9 @@ const feedFor = (key) => 'ledgerFeeds/' + key;
 const feedEntry = (key, id) => feedFor(key) + '/entries/' + id;
 const recordPath = (id) => records + '/' + id;
 const idOf = (path) => path.split('/').at(-1);
+export const canAdjustShare = (entry, user) => entry.members?.includes(user.uid) || entry.targetEmail === user.email;
 
-export async function recordAdjustment(store, user, input, now = Date.now()) {
+export async function writeAdjustment(tx, user, input, now) {
     const {requestId, requestedAt, id, kind, amount, targetEmail = ''} = input;
     const shared = kind === 'shared';
     if (
@@ -28,70 +29,71 @@ export async function recordAdjustment(store, user, input, now = Date.now()) {
     const eventId = await makeKey(user.uid + '/' + requestId);
     const signature = await makeKey(JSON.stringify([id, kind, amount, targetEmail]));
     const path = shared ? 'sharedDebts/' + id : 'users/' + user.uid + '/people/' + id;
-    return store.transact(async (tx) => {
-        const previous = await tx.get(recordPath(eventId));
-        if (previous) {
-            if (previous.signature !== signature) throw new HttpError(409, 'amount-changed');
-            return {id: eventId, settled: previous.balance === 0, push: false};
-        }
-        const entry = await tx.get(path);
-        if (!entry) throw new HttpError(409, 'amount-changed');
-        if (shared) {
-            if (!entry.members?.includes(user.uid) && entry.targetEmail !== user.email)
-                throw new HttpError(403, 'permission-denied');
-            if (entry.targetEmail !== targetEmail) throw new HttpError(409, 'recipient-changed');
-        }
+    const previous = await tx.get(recordPath(eventId));
+    if (previous) {
+        if (previous.signature !== signature) throw new HttpError(409, 'amount-changed');
+        return {id: eventId, settled: previous.balance === 0, push: false};
+    }
+    const entry = await tx.get(path);
+    if (!entry) throw new HttpError(409, 'amount-changed');
+    if (shared) {
+        if (!canAdjustShare(entry, user)) throw new HttpError(403, 'permission-denied');
+        if (entry.targetEmail !== targetEmail) throw new HttpError(409, 'recipient-changed');
+    }
 
-        const delta = relativeAmount({...entry, kind}, user.uid, amount);
-        const balance = sumAmounts([entry.amount, delta]);
-        if (!validAmount(balance)) throw new HttpError(409, 'amount-limit');
+    const delta = relativeAmount({...entry, kind}, user.uid, amount);
+    const balance = sumAmounts([entry.amount, delta]);
+    if (!validAmount(balance)) throw new HttpError(409, 'amount-limit');
 
-        const incoming = shared && entry.ownerUid !== user.uid;
-        const ownerKey = incoming ? await makeKey(googleEmail(entry.ownerEmail)) : user.key;
-        const recipientKey = shared ? (incoming ? user.key : await makeKey(entry.targetEmail)) : null;
-        const otherKey = shared && (incoming ? ownerKey : recipientKey);
-        const createdAt = now;
-        const expiresAt = createdAt + retention;
-        tx.set(recordPath(eventId), {
-            signature,
-            createdAt,
-            expiresAt,
-            ownerKey,
-            recipientKey,
-            ownerPerson: entry.person,
-            recipientPerson: shared ? entry.ownerName : null,
-            ownerUid: shared ? entry.ownerUid : null,
-            actorKey: user.key,
-            delta,
-            balance
-        });
-        tx.set(feedEntry(ownerKey, eventId), {expiresAt});
-        if (recipientKey && recipientKey !== ownerKey) tx.set(feedEntry(recipientKey, eventId), {expiresAt});
-
-        if (balance === 0) {
-            if (shared) {
-                const key = await makeKey(entry.targetEmail);
-                const owner = 'users/' + entry.ownerUid;
-                tx.set(owner + '/recentPeople/' + key, {
-                    shareId: id,
-                    person: entry.person,
-                    targetEmail: entry.targetEmail,
-                    settledAt: new Date(now)
-                });
-                tx.remove('shareInvitations/' + id);
-                tx.remove(owner + '/sharedPeople/' + key);
-            }
-            tx.remove(path);
-        } else {
-            const next = {...entry, amount: balance};
-            delete next.awaitingFirstRecord;
-            tx.set(path, next);
-        }
-
-        const push = Boolean(otherKey && otherKey !== user.key);
-        if (push) tx.set(pushQueue + '/' + eventId, {recipient: otherKey, dueAt: now, expiresAt: now + 60 * 60 * 1000});
-        return {id: eventId, settled: balance === 0, push};
+    const incoming = shared && entry.ownerUid !== user.uid;
+    const ownerKey = incoming ? await makeKey(googleEmail(entry.ownerEmail)) : user.key;
+    const recipientKey = shared ? (incoming ? user.key : await makeKey(entry.targetEmail)) : null;
+    const otherKey = shared && (incoming ? ownerKey : recipientKey);
+    const createdAt = now;
+    const expiresAt = createdAt + retention;
+    tx.set(recordPath(eventId), {
+        signature,
+        createdAt,
+        expiresAt,
+        ownerKey,
+        recipientKey,
+        ownerPerson: entry.person,
+        recipientPerson: shared ? entry.ownerName : null,
+        ownerUid: shared ? entry.ownerUid : null,
+        actorKey: user.key,
+        delta,
+        balance
     });
+    tx.set(feedEntry(ownerKey, eventId), {expiresAt});
+    if (recipientKey && recipientKey !== ownerKey) tx.set(feedEntry(recipientKey, eventId), {expiresAt});
+
+    if (balance === 0) {
+        if (shared) {
+            const key = await makeKey(entry.targetEmail);
+            const owner = 'users/' + entry.ownerUid;
+            tx.set(owner + '/recentPeople/' + key, {
+                shareId: id,
+                person: entry.person,
+                targetEmail: entry.targetEmail,
+                settledAt: new Date(now)
+            });
+            tx.remove('shareInvitations/' + id);
+            tx.remove(owner + '/sharedPeople/' + key);
+        }
+        tx.remove(path);
+    } else {
+        const next = {...entry, amount: balance};
+        delete next.awaitingFirstRecord;
+        tx.set(path, next);
+    }
+
+    const push = Boolean(otherKey && otherKey !== user.key);
+    if (push) tx.set(pushQueue + '/' + eventId, {recipient: otherKey, dueAt: now, expiresAt: now + 60 * 60 * 1000});
+    return {id: eventId, settled: balance === 0, push};
+}
+
+export function recordAdjustment(store, user, input, now = Date.now()) {
+    return store.transact((tx) => writeAdjustment(tx, user, input, now));
 }
 
 export async function readHistory(store, user, now = Date.now()) {
