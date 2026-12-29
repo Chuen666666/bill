@@ -426,28 +426,44 @@ h1 {
   color: var(--emphasis);
 }
 
-.amount-keypad [data-key]:active, .amount-keypad .key-zero.is-tracking {
+.amount-keypad [data-key]:active, .caret-pad.is-tracking {
   border-color: var(--focus);
   background: var(--hover);
 }
 
-.keypad-bottom {
-  grid-column: span 3;
-  display: grid;
-  grid-template-columns: minmax(44px, 1fr) minmax(0, 2fr) minmax(44px, 1fr);
-  gap: 4px;
+.amount-keypad .key-zero {
+  grid-column: span 2;
 }
 
-.amount-keypad .key-zero {
+.caret-controls {
+  grid-column: 1 / -1;
+  grid-row: 6;
   display: grid;
-  align-content: center;
+  justify-items: center;
+}
+
+.caret-pad {
+  display: grid;
+  place-content: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--field-line);
+  border-radius: 4px;
+  background: var(--pale);
+  color: var(--emphasis);
+  text-align: center;
   line-height: 1;
   gap: 2px;
   touch-action: none;
   user-select: none;
+  cursor: ew-resize;
 }
 
-.key-zero small {
+.caret-pad span {
+  font-size: 1.25rem;
+}
+
+.caret-pad small {
   font-size: .6875rem;
   font-weight: 500;
 }
@@ -461,6 +477,8 @@ h1 {
 }
 
 .amount-keypad .amount-submit {
+  grid-column: 4;
+  grid-row: 5;
   padding: 4px;
   border-radius: 4px;
 }
@@ -601,9 +619,29 @@ input::placeholder {
 }
 
 .amount-field input {
+  direction: ltr;
   padding-inline-start: 0;
   border: 0;
   background: transparent;
+}
+
+.amount-editor {
+  position: relative;
+  overflow: hidden;
+}
+
+.amount-field input.is-tracking {
+  caret-color: transparent;
+}
+
+.amount-caret {
+  position: absolute;
+  top: 50%;
+  width: 2px;
+  height: 1.25em;
+  transform: translateY(-50%);
+  background: var(--focus);
+  pointer-events: none;
 }
 
 .amount-field:focus-within {
@@ -1079,8 +1117,33 @@ dialog input {
 }
 
 @media (max-width: 720px) and (max-height: 520px), (pointer: coarse) and (max-height: 520px) {
+  .record-open main.frame {
+    padding-top: calc(4px + env(safe-area-inset-top, 0px));
+  }
+
+  .amount-keypad {
+    gap: 2px 4px;
+    margin-top: 2px;
+  }
+
   .amount-keypad [data-key] {
     min-height: 40px;
+  }
+
+  .entry-view .page-heading {
+    margin-bottom: 4px;
+  }
+
+  .entry-view .input-card {
+    padding-block: 6px;
+  }
+
+  #add-form {
+    row-gap: 2px;
+  }
+
+  .entry-view .amount-result {
+    margin-block: 0;
   }
 }
 
