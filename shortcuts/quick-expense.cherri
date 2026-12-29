@@ -1,0 +1,80 @@
+#include 'actions/documents'
+#include 'actions/text'
+#include 'actions/web'
+
+#define name 欠款帳本快速記帳
+#define version 18.4
+#define color green
+
+const tokenFile = "bill-ledger-shortcut-token.txt"
+const api = "https://bill.chuen666666.com/api/shortcuts"
+const storedToken = getFile(tokenFile, nil, false)
+@token: text
+if storedToken {
+    @token = trimWhitespace(getText(storedToken))
+}
+if !@token {
+    const code = prompt("貼上帳本「iOS 捷徑」產生的一次性配對碼", nil, "", false)
+    const paired = getDictionary(jsonRequest("{api}/pair", "POST", {"code": "{code}"}))
+    @token = getValue(paired, "token")
+    if !@token {
+        alert("沒有取得授權。請確認配對碼，或從帳本產生新的配對碼。")
+        stop()
+    }
+    saveFile(tokenFile, text("{@token}"), true)
+}
+
+const state = getDictionary(downloadURL(api, {"Authorization": "Bearer {@token}"}))
+@pendingID = getValue(state, "pendingID")
+@pendingMessage = getValue(state, "pendingMessage")
+if !@pendingID {
+    const people = getValue(state, "people")
+    const peopleCount = count(people)
+    if peopleCount == 0 {
+        alert("帳本目前沒有可記帳的對象。請先在帳本新增人物。")
+        stop()
+    }
+    const lastMessage = getValue(state, "lastMessage")
+    const person = chooseFromList(people, "選擇記帳對象\n{lastMessage}")
+    // Shortcuts uses periods in dictionary keys as nested lookups. Use the numbered list instead.
+    const position = getNumbers(getFirstItem(splitText(person, ". ")))
+    const personIDs = getValue(state, "personIDsByPosition")
+    const personID = getListItem(personIDs, position)
+    @direction: text
+    menu "這筆記錄的方向" {
+        item "我多欠對方":
+            @direction = "owe"
+        item "對方多欠我":
+            @direction = "owed"
+    }
+    const expression = prompt("輸入正數金額或算式，例如 120÷2", nil, "", false)
+    const draft = getDictionary(jsonRequest(api, "POST", {
+        "personID": "{personID}",
+        "direction": "{@direction}",
+        "expression": "{expression}"
+    }, {"Authorization": "Bearer {@token}"}))
+    @pendingID = getValue(draft, "pendingID")
+    if !@pendingID {
+        alert("未建立草稿。請確認金額，或重開捷徑查看待確認的記錄。")
+        stop()
+    }
+    @pendingMessage = getValue(draft, "pendingMessage")
+}
+
+@decision: text
+menu @pendingMessage {
+    item "確認入帳":
+        @decision = "save"
+    item "放棄這筆":
+        @decision = "discard"
+}
+const result = getDictionary(jsonRequest("{api}/confirm", "POST", {
+    "pendingID": "{@pendingID}",
+    "action": "{@decision}"
+}, {"Authorization": "Bearer {@token}"}))
+const message = getValue(result, "message")
+if message {
+    show(message)
+} else {
+    alert("未收到確認結果。重開捷徑可查看待確認記錄或上次入帳結果。")
+}

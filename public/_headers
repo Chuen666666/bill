@@ -4,3 +4,8 @@
 /manifest.webmanifest
   Content-Type: application/manifest+json; charset=utf-8
   Cache-Control: no-cache
+
+/bill-quick-entry.shortcut
+  Content-Type: application/x-apple-shortcut
+  Content-Disposition: attachment; filename="bill-quick-entry.shortcut"
+  Cache-Control: no-cache

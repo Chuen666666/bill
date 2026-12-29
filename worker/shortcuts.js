@@ -92,6 +92,7 @@ export async function shortcutState(store, path, now = Date.now()) {
     return {
         people: choices.map(([name]) => name),
         personIDs: Object.fromEntries(choices),
+        personIDsByPosition: choices.map(([, id]) => id),
         pendingID: draft?.expiresAt > now ? draft.requestId : '',
         pendingMessage: draft?.expiresAt > now ? draft.message : '',
         lastMessage: receipt ? (receipt.settled ? '上次已記帳，並已結清。' : '上次已記帳。') : ''
