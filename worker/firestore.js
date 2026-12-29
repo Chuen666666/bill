@@ -64,8 +64,11 @@ export function createStore(projectId, token, api = 'https://firestore.googleapi
         const result = await post((parent ? '/' + parent : '') + ':runQuery', {
             structuredQuery: {
                 from: [{collectionId}],
-                where: {fieldFilter: {field: {fieldPath: field}, op: filter.op, value: encode(filter.value)}},
-                orderBy: [{field: {fieldPath: field}, direction: descending ? 'DESCENDING' : 'ASCENDING'}],
+                where: filter && {fieldFilter: {field: {fieldPath: field}, op: filter.op, value: encode(filter.value)}},
+                orderBy:
+                    descending == null
+                        ? undefined
+                        : [{field: {fieldPath: field}, direction: descending ? 'DESCENDING' : 'ASCENDING'}],
                 limit
             }
         });

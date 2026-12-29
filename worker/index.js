@@ -3,6 +3,17 @@ import {HttpError} from './errors.js';
 import {createStore} from './firestore.js';
 import {expireHistory, readHistory, recordAdjustment} from './history.js';
 import {deliverPush, manageDevice, retryPush} from './push.js';
+import {
+    expireShortcutData,
+    issuePairing,
+    listAuthorizations,
+    prepareShortcut,
+    redeemPairing,
+    resolveShortcut,
+    revokeAuthorization,
+    shortcutDevicePath,
+    shortcutState
+} from './shortcuts.js';
 
 function json(body, status = 200) {
     return Response.json(body, {status, headers: {'Cache-Control': 'no-store'}});
@@ -10,19 +21,67 @@ function json(body, status = 200) {
 
 async function readBody(request) {
     if (Number(request.headers.get('Content-Length')) > 4096) throw new HttpError(413, 'invalid-entry');
+    if (!request.body) throw new HttpError(400, 'invalid-entry');
+    const reader = request.body.getReader();
     try {
-        const text = await request.text();
-        if (text.length > 4096) throw new Error();
+        const decoder = new TextDecoder('utf-8', {fatal: true});
+        let bytes = 0;
+        let text = '';
+        for (;;) {
+            const {value, done} = await reader.read();
+            if (done) break;
+            bytes += value.byteLength;
+            if (bytes > 4096) throw new HttpError(413, 'invalid-entry');
+            text += decoder.decode(value, {stream: true});
+        }
+        text += decoder.decode();
         const input = JSON.parse(text);
         if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error();
         return input;
-    } catch {
+    } catch (error) {
+        await reader.cancel().catch(() => {});
+        if (error instanceof HttpError) throw error;
         throw new HttpError(400, 'invalid-entry');
+    } finally {
+        reader.releaseLock();
     }
+}
+
+async function handleShortcut(request, path, account, env, ctx) {
+    const {method} = request;
+    if (path === '/api/shortcuts/manage' && ['GET', 'POST', 'DELETE'].includes(method)) {
+        const user = await authenticate(request, account.project_id);
+        const store = createStore(account.project_id, await firestoreToken(account));
+        if (method === 'GET') return json(await listAuthorizations(store, user));
+        if (method === 'POST') return json(await issuePairing(store, user));
+        return json(await revokeAuthorization(store, user, await readBody(request)));
+    }
+    if (path === '/api/shortcuts/pair' && method === 'POST') {
+        const input = await readBody(request);
+        const store = createStore(account.project_id, await firestoreToken(account));
+        return json(await redeemPairing(store, input));
+    }
+    if (path === '/api/shortcuts' && ['GET', 'POST'].includes(method)) {
+        const device = await shortcutDevicePath(request);
+        const store = createStore(account.project_id, await firestoreToken(account));
+        if (method === 'GET') return json(await shortcutState(store, device));
+        return json(await prepareShortcut(store, device, await readBody(request)));
+    }
+    if (path === '/api/shortcuts/confirm' && method === 'POST') {
+        const device = await shortcutDevicePath(request);
+        const store = createStore(account.project_id, await firestoreToken(account));
+        const result = await resolveShortcut(store, device, await readBody(request));
+        if (result.push)
+            ctx.waitUntil(deliverPush(store, result.id, env).catch(() => console.warn('Ledger push will retry')));
+        return json({message: result.message});
+    }
+    return json({error: 'not-found'}, 404);
 }
 
 async function handleApi(request, path, env, ctx) {
     const account = serviceAccount(env.FIREBASE_SERVICE_ACCOUNT);
+    if (path === '/api/shortcuts' || path.startsWith('/api/shortcuts/'))
+        return handleShortcut(request, path, account, env, ctx);
     const user = await authenticate(request, account.project_id);
     if (path === '/api/history/config' && request.method === 'GET') {
         return json({publicKey: env.VAPID_PRIVATE_KEY ? (env.VAPID_PUBLIC_KEY ?? null) : null});
@@ -62,6 +121,6 @@ export default {
     async scheduled(_event, env) {
         const account = serviceAccount(env.FIREBASE_SERVICE_ACCOUNT);
         const store = createStore(account.project_id, await firestoreToken(account));
-        await Promise.all([expireHistory(store), retryPush(store, env)]);
+        await Promise.all([expireHistory(store), retryPush(store, env), expireShortcutData(store)]);
     }
 };

@@ -1,0 +1,128 @@
+const byId = (id) => document.getElementById(id);
+const date = new Intl.DateTimeFormat('zh-TW', {dateStyle: 'medium', timeStyle: 'short'});
+
+async function request(user, method, body) {
+    const response = await fetch('/api/shortcuts/manage', {
+        method,
+        headers: {Authorization: 'Bearer ' + (await user.getIdToken()), 'Content-Type': 'application/json'},
+        body: body && JSON.stringify(body),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(20000)
+    });
+    if (!response.ok) throw new Error('shortcut-settings-unavailable');
+    return response.json();
+}
+
+export function setupShortcuts({currentAccount, onOpen, setError, toast}) {
+    const dialog = byId('shortcuts-dialog');
+    const pairing = byId('shortcuts-pairing');
+    const code = byId('shortcuts-code');
+    const pair = byId('shortcuts-pair');
+    const copy = byId('shortcuts-copy');
+    const status = byId('shortcuts-status');
+    const list = byId('shortcuts-devices');
+    let generation = 0;
+
+    function clearCode() {
+        pairing.hidden = copy.hidden = true;
+        code.value = '';
+    }
+
+    function renderDevices(devices) {
+        list.replaceChildren(
+            ...devices.map(({id, createdAt}) => {
+                const row = document.createElement('li');
+                const label = document.createElement('time');
+                const revoke = document.createElement('button');
+                label.dateTime = new Date(createdAt).toISOString();
+                label.textContent = date.format(createdAt);
+                revoke.type = 'button';
+                revoke.className = 'button secondary';
+                revoke.textContent = '撤銷';
+                revoke.setAttribute('aria-label', '撤銷 ' + label.textContent + ' 的捷徑授權');
+                revoke.addEventListener('click', () => {
+                    run(async (user, active) => {
+                        await request(user, 'DELETE', {id});
+                        if (active()) {
+                            row.remove();
+                            status.textContent = list.children.length ? '' : '尚未授權捷徑。';
+                            toast('已撤銷捷徑授權。');
+                        }
+                    });
+                });
+                row.append(label, revoke);
+                return row;
+            })
+        );
+        status.textContent = devices.length ? '' : '尚未授權捷徑。';
+    }
+
+    async function run(operation) {
+        const user = currentAccount();
+        if (!user || !dialog.open || pair.disabled) return;
+        const attempt = ++generation;
+        const active = () => currentAccount() === user && dialog.open && generation === attempt;
+        const buttons = [pair, ...list.querySelectorAll('button')];
+        buttons.forEach((button) => (button.disabled = true));
+        setError(dialog);
+        try {
+            await operation(user, active);
+        } catch {
+            if (active()) {
+                if (!list.children.length) status.textContent = '';
+                setError(dialog, '目前無法更新捷徑設定，請稍後再試。');
+            }
+        } finally {
+            if (active()) buttons.forEach((button) => (button.disabled = false));
+        }
+    }
+
+    byId('shortcuts-button').addEventListener('click', () => {
+        if (!currentAccount()) return;
+        onOpen();
+        clearCode();
+        list.replaceChildren();
+        pair.disabled = false;
+        status.textContent = '正在讀取授權…';
+        dialog.showModal();
+        run(async (user, active) => {
+            const {devices} = await request(user, 'GET');
+            if (active()) renderDevices(devices);
+        });
+    });
+    pair.addEventListener('click', () => {
+        run(async (user, active) => {
+            clearCode();
+            const result = await request(user, 'POST');
+            if (active()) {
+                code.value = result.code;
+                pairing.hidden = copy.hidden = false;
+                code.select();
+            }
+        });
+    });
+    copy.addEventListener('click', async () => {
+        const attempt = generation;
+        try {
+            await navigator.clipboard.writeText(code.value);
+            if (generation === attempt && dialog.open) toast('已複製配對碼。');
+        } catch {
+            if (generation === attempt && dialog.open) {
+                code.select();
+                setError(dialog, '請手動複製選取的配對碼。');
+            }
+        }
+    });
+    dialog.addEventListener('close', () => {
+        if (dialog.open) return;
+        generation++;
+        clearCode();
+    });
+    return {
+        close() {
+            generation++;
+            clearCode();
+            dialog.close();
+        }
+    };
+}

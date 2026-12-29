@@ -56,6 +56,9 @@
                             <button class="button" id="nickname-button" type="button">
                                 <i data-lucide="pen-line"></i> 更改暱稱
                             </button>
+                            <button class="button" id="shortcuts-button" type="button" aria-haspopup="dialog">
+                                iOS 捷徑
+                            </button>
                             <button class="button" id="sign-out-button" type="button">
                                 <i data-lucide="log-out"></i> 登出
                             </button>
@@ -218,6 +221,30 @@
                         <button class="button primary" type="submit">新增人物</button>
                     </div>
                 </form>
+            </dialog>
+            <dialog id="shortcuts-dialog" aria-labelledby="shortcuts-title">
+                <div class="dialog-header">
+                    <h2 id="shortcuts-title">iOS 捷徑</h2>
+                    <button class="icon-button" data-close type="button" aria-label="關閉">
+                        <i data-lucide="x"></i>
+                    </button>
+                </div>
+                <p class="field-hint">配對一次，就能在捷徑裡新增記錄。</p>
+                <p class="field-hint">
+                    <a href="https://github.com/Chuen666666/bill/blob/main/docs/ios-shortcuts.md">查看捷徑設定步驟</a>
+                </p>
+                <div id="shortcuts-pairing" hidden>
+                    <label for="shortcuts-code">一次性配對碼（10 分鐘有效）</label>
+                    <input id="shortcuts-code" type="text" readonly autocomplete="off" spellcheck="false" />
+                </div>
+                <div class="dialog-actions">
+                    <button class="button secondary" id="shortcuts-copy" type="button" hidden>複製配對碼</button>
+                    <button class="button primary" id="shortcuts-pair" type="button">產生配對碼</button>
+                </div>
+                <p class="form-error" role="alert" hidden></p>
+                <h3>已授權捷徑</h3>
+                <div class="field-hint" id="shortcuts-status" role="status"></div>
+                <ul class="shortcut-devices" id="shortcuts-devices"></ul>
             </dialog>
             <dialog id="nickname-dialog" aria-labelledby="nickname-title">
                 <form id="nickname-form">

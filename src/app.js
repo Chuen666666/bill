@@ -14,6 +14,7 @@ import {
 } from './ledger.js';
 import {setupPwa} from './pwa.js';
 import {setupSharing} from './sharing.js';
+import {setupShortcuts} from './shortcuts.js';
 import {setupTheme} from './theme.js';
 import './styles.css';
 
@@ -94,6 +95,15 @@ const selectedPerson = () => personById(selectedPersonId);
 const labelFor = (entry) =>
     isSharedByOther(entry, account?.uid) ? (entry.contactName ?? entry.ownerName) : entry.person;
 const recordHistory = setupHistory(() => account);
+const shortcutSettings = setupShortcuts({
+    currentAccount: () => account,
+    onOpen: () => {
+        accountMenu.open = false;
+        accountTrigger.focus();
+    },
+    setError,
+    toast
+});
 const sharing = setupSharing({
     account: () => account,
     service: () => firebase,
@@ -350,6 +360,7 @@ function accountChanged(user) {
     unsubscribe?.();
     stopRecentPeople();
     if (account && user?.uid !== account.uid) {
+        shortcutSettings.close();
         adjustments.clear();
         recordHistory.signOut(account).catch(() => {});
         recordHistory.reset();
