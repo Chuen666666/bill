@@ -138,18 +138,21 @@
                                 <p class="field-hint" id="amount-hint">金額會加到目前餘額。</p>
                             </div>
                             <div class="amount-field">
-                                <span aria-hidden="true">NT$</span
-                                ><input
-                                    id="amount"
-                                    name="amount"
-                                    type="text"
-                                    maxlength="120"
-                                    autocomplete="off"
-                                    spellcheck="false"
-                                    placeholder="0"
-                                    aria-describedby="amount-hint"
-                                    required
-                                />
+                                <span aria-hidden="true">NT$</span>
+                                <div class="amount-editor">
+                                    <input
+                                        id="amount"
+                                        name="amount"
+                                        type="text"
+                                        maxlength="120"
+                                        autocomplete="off"
+                                        spellcheck="false"
+                                        placeholder="0"
+                                        aria-describedby="amount-hint"
+                                        required
+                                    />
+                                    <div class="amount-caret" aria-hidden="true" hidden></div>
+                                </div>
                             </div>
                             <output class="amount-result" name="result" for="amount">NT$ 0</output>
                             <p class="form-error" role="alert" hidden></p>
@@ -344,13 +347,13 @@
             <button type="button" data-key="1">1</button>
             <button type="button" data-key="2">2</button>
             <button type="button" data-key="3">3</button>
+            <button type="button" class="key-zero" data-key="0">0</button>
             <button type="button" data-key="." aria-label="小數點">.</button>
-            <div class="keypad-bottom">
-                <button type="button" data-key="left" aria-label="游標左移">←</button>
-                <button type="button" class="key-zero" data-key="0" aria-describedby="zero-hint" aria-label="0">
-                    0 <small id="zero-hint">長按移動游標</small>
-                </button>
-                <button type="button" data-key="right" aria-label="游標右移">→</button>
+            <div class="caret-controls">
+                <div class="caret-pad" role="group" aria-label="左右拖曳移動游標">
+                    <span aria-hidden="true">↔</span>
+                    <small>游標</small>
+                </div>
             </div>
         </template>
         <script type="module" src="/src/app.js"></script>
