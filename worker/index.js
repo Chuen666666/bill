@@ -73,7 +73,7 @@ async function handleShortcut(request, path, account, env, ctx) {
         const result = await resolveShortcut(store, device, await readBody(request));
         if (result.push)
             ctx.waitUntil(deliverPush(store, result.id, env).catch(() => console.warn('Ledger push will retry')));
-        return json({message: result.message});
+        return json({outcome: result.outcome, message: result.message});
     }
     return json({error: 'not-found'}, 404);
 }

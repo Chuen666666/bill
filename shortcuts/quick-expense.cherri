@@ -28,21 +28,56 @@ if storedToken {
     saveFile(tokenFile, text("{@token}"), true)
 }
 
-const state = getDictionary(downloadURL(api, {"Authorization": "Bearer {@token}"}))
-@pendingID = getValue(state, "pendingID")
-@pendingMessage = getValue(state, "pendingMessage")
-if !@pendingID {
-    const people = getValue(state, "people")
+@state = getDictionary(downloadURL(api, {"Authorization": "Bearer {@token}"}))
+const draftState = getText(getValue(@state, "draftState"))
+@recordMode = "new"
+@pendingID: text
+@pendingMessage: text
+if draftState == "pending" {
+    @pendingID = getValue(@state, "pendingID")
+    @pendingMessage = getValue(@state, "pendingMessage")
+    menu "上一筆還在等你確認\n{@pendingMessage}" {
+        item "繼續上一筆":
+            @recordMode = "resume"
+        item "放棄舊草稿並新增":
+            const discarded = getDictionary(jsonRequest("{api}/confirm", "POST", {
+                "pendingID": "{@pendingID}",
+                "action": "discard"
+            }, {"Authorization": "Bearer {@token}"}))
+            const outcome = getText(getValue(discarded, "outcome"))
+            if outcome != "discarded" {
+                const previousResult = getValue(discarded, "message")
+                alert("{previousResult}\n請重開捷徑查看最新狀態。")
+                stop()
+            }
+            @state = getDictionary(downloadURL(api, {"Authorization": "Bearer {@token}"}))
+            const currentState = getText(getValue(@state, "draftState"))
+            if currentState != "none" {
+                alert("目前無法開始新記錄。請重開捷徑查看最新狀態。")
+                stop()
+            }
+        item "取消":
+            stop()
+    }
+} else {
+    if draftState != "none" {
+        alert("目前無法讀取帳本狀態，請稍後重開捷徑。")
+        stop()
+    }
+}
+
+if @recordMode == "new" {
+    const people = getValue(@state, "people")
     const peopleCount = count(people)
     if peopleCount == 0 {
         alert("帳本目前沒有可記帳的對象。請先在帳本新增人物。")
         stop()
     }
-    const lastMessage = getValue(state, "lastMessage")
+    const lastMessage = getValue(@state, "lastMessage")
     const person = chooseFromList(people, "選擇記帳對象\n{lastMessage}")
     // Shortcuts uses periods in dictionary keys as nested lookups. Use the numbered list instead.
     const position = getNumbers(getFirstItem(splitText(person, ". ")))
-    const personIDs = getValue(state, "personIDsByPosition")
+    const personIDs = getValue(@state, "personIDsByPosition")
     const personID = getListItem(personIDs, position)
     @direction: text
     menu "這筆記錄的方向" {
@@ -57,11 +92,12 @@ if !@pendingID {
         "direction": "{@direction}",
         "expression": "{expression}"
     }, {"Authorization": "Bearer {@token}"}))
-    @pendingID = getValue(draft, "pendingID")
-    if !@pendingID {
+    const prepared = getText(getValue(draft, "draftState"))
+    if prepared != "pending" {
         alert("未建立草稿。請確認金額，或重開捷徑查看待確認的記錄。")
         stop()
     }
+    @pendingID = getValue(draft, "pendingID")
     @pendingMessage = getValue(draft, "pendingMessage")
 }
 
