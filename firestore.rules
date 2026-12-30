@@ -21,83 +21,13 @@ service cloud.firestore {
       return hasVerifiedGoogleEmail() && request.auth.token.email.lower() == email;
     }
 
-    function validAmount(amount) {
-      return (amount is int || amount is float) && amount >= -99999999 && amount <= 99999999
-        && math.round(amount * 100) / 100.0 == amount;
-    }
-
-    function validPersonBalance(entry) {
-      return validAmount(entry.amount)
-        && (!('awaitingFirstRecord' in entry) || (entry.awaitingFirstRecord == true && entry.amount == 0));
-    }
-
     function validName(name) {
       return name is string && name.size() > 0 && name.size() <= 40;
-    }
-
-    function validTargetEmail(email, ownerEmail) {
-      return email is string && email.size() <= 254 && email.matches('[^@ ]+@[^@ ]+')
-        && email == email.lower() && email != ownerEmail;
-    }
-
-    function validPerson(id) {
-      let entry = request.resource.data;
-      return id.matches('[0-9a-f]{64}')
-        && entry.keys().hasAll(['person', 'amount'])
-        && entry.keys().hasOnly(['person', 'amount', 'awaitingFirstRecord'])
-        && validName(entry.person) && validPersonBalance(entry);
-    }
-
-    function validInvitation(id) {
-      let invite = request.resource.data;
-      let fields = ['ownerUid', 'ownerName', 'ownerEmail', 'targetEmail', 'acceptedBy'];
-      return id.matches('[A-Za-z0-9]{20}') && invite.keys().hasAll(fields) && invite.keys().hasOnly(fields)
-        && isGoogleAccount(invite.ownerUid) && usesEmail(invite.ownerEmail)
-        && invite.ownerName is string && invite.ownerName.size() > 0 && invite.ownerName.size() <= 100
-        && validTargetEmail(invite.targetEmail, invite.ownerEmail)
-        && invite.acceptedBy == '';
-    }
-
-    function validShare(id) {
-      let entry = request.resource.data;
-      let invite = getAfter(/databases/$(database)/documents/shareInvitations/$(id)).data;
-      let fields = ['ownerUid', 'ownerName', 'ownerEmail', 'targetEmail', 'members', 'person', 'amount'];
-      return entry.keys().hasAll(fields) && entry.keys().hasOnly(fields.concat(['awaitingFirstRecord']))
-        && isGoogleAccount(entry.ownerUid)
-        && entry.ownerUid == invite.ownerUid && entry.ownerName == invite.ownerName
-        && entry.ownerEmail == invite.ownerEmail && entry.targetEmail == invite.targetEmail
-        && entry.members == [entry.ownerUid] && invite.acceptedBy == ''
-        && validName(entry.person) && validPersonBalance(entry);
     }
 
     function canAccessShare(entry) {
       return (signedInWithGoogle() && request.auth.uid in entry.get('members', []))
         || usesEmail(entry.get('targetEmail', ''));
-    }
-
-    function bindingKey(email) {
-      return hashing.sha256(email).toHexString().lower();
-    }
-
-    function closesShare(entry, id) {
-      let key = bindingKey(entry.targetEmail);
-      let recent = getAfter(/databases/$(database)/documents/users/$(entry.ownerUid)/recentPeople/$(key)).data;
-      return canAccessShare(entry) && recent.shareId == id && recent.settledAt == request.time;
-    }
-
-    function validRecentPerson(uid, key) {
-      let recent = request.resource.data;
-      let id = recent.shareId;
-      let sharePath = /databases/$(database)/documents/sharedDebts/$(id);
-      let share = get(sharePath).data;
-      return recent.keys().hasOnly(['shareId', 'person', 'targetEmail', 'settledAt'])
-        && share.ownerUid == uid && canAccessShare(share)
-        && !share.get('awaitingFirstRecord', false)
-        && recent.person == share.person && recent.targetEmail == share.targetEmail
-        && recent.settledAt == request.time && key == bindingKey(share.targetEmail)
-        && !existsAfter(sharePath)
-        && !existsAfter(/databases/$(database)/documents/shareInvitations/$(id))
-        && !existsAfter(/databases/$(database)/documents/users/$(uid)/sharedPeople/$(key));
     }
 
     function acceptsShare(id) {
@@ -111,28 +41,17 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/shareInvitations/$(id)).data.acceptedBy == request.auth.uid;
     }
 
-    function changesRecipient(id) {
-      let sharePath = /databases/$(database)/documents/sharedDebts/$(id);
-      let invitePath = /databases/$(database)/documents/shareInvitations/$(id);
-      let previousShare = get(sharePath).data;
-      let nextShare = getAfter(sharePath).data;
-      let previousInvite = get(invitePath).data;
-      let nextInvite = getAfter(invitePath).data;
-      return isGoogleAccount(previousShare.ownerUid)
-        && previousInvite.ownerUid == previousShare.ownerUid
-        && previousInvite.targetEmail == previousShare.targetEmail
-        && nextShare.diff(previousShare).affectedKeys().hasOnly(['targetEmail', 'members'])
-        && nextInvite.diff(previousInvite).affectedKeys().hasOnly(['targetEmail', 'acceptedBy'])
-        && nextShare.targetEmail != previousShare.targetEmail
-        && validTargetEmail(nextShare.targetEmail, previousShare.ownerEmail)
-        && nextInvite.targetEmail == nextShare.targetEmail && nextInvite.acceptedBy == ''
-        && nextShare.members == [previousShare.ownerUid];
-    }
-
     match /users/{uid}/people/{id} {
       allow read: if isGoogleAccount(uid);
-      allow delete: if isGoogleAccount(uid) && !resource.data.get('awaitingFirstRecord', false);
-      allow create, update: if isGoogleAccount(uid) && validPerson(id);
+      function emptyPerson() {
+        let person = request.resource.data;
+        return isGoogleAccount(uid) && id.matches('[0-9a-f]{64}')
+          && person.keys().hasOnly(['person', 'amount', 'awaitingFirstRecord'])
+          && validName(person.person) && person.amount == 0 && person.awaitingFirstRecord == true;
+      }
+
+      allow create: if emptyPerson();
+      allow update: if emptyPerson() && resource.data.amount == 0 && !resource.data.get('awaitingFirstRecord', false);
     }
 
     match /users/{uid}/contactNames/{id} {
@@ -142,70 +61,25 @@ service cloud.firestore {
         && validName(request.resource.data.person);
     }
 
-    match /sharingPairs/{first}/peers/{second} {
-      function canCoordinateBinding() {
-        return hasVerifiedGoogleEmail()
-          && first.matches('[0-9a-f]{64}') && second.matches('[0-9a-f]{64}') && first != second
-          && bindingKey(request.auth.token.email.lower()) in [first, second];
-      }
-
-      allow get: if canCoordinateBinding();
-      allow create, update: if canCoordinateBinding()
-        && request.resource.data.keys().hasOnly(['revision'])
-        && request.resource.data.revision.matches('[A-Za-z0-9]{20}');
-    }
-
-    match /users/{uid}/sharedPeople/{id} {
-      function closesBinding() {
-        let shareId = resource.data.shareId;
-        let share = get(/databases/$(database)/documents/sharedDebts/$(shareId)).data;
-        return share.ownerUid == uid && id == bindingKey(share.targetEmail) && closesShare(share, shareId);
-      }
-
-      allow read: if isGoogleAccount(uid);
-      allow delete: if isGoogleAccount(uid) || closesBinding();
-      allow create, update: if isGoogleAccount(uid) && id.matches('[0-9a-f]{64}')
-        && request.resource.data.keys().hasOnly(['shareId'])
-        && request.resource.data.shareId is string
-        && request.resource.data.shareId.matches('[A-Za-z0-9]{20}')
-        && getAfter(/databases/$(database)/documents/sharedDebts/$(request.resource.data.shareId)).data.ownerUid == uid;
-    }
-
     match /users/{uid}/recentPeople/{key} {
       allow read, delete: if isGoogleAccount(uid);
-      allow create, update: if signedInWithGoogle() && validRecentPerson(uid, key);
     }
 
     match /shareInvitations/{id} {
       allow get: if isGoogleAccount(resource.data.ownerUid)
         || (usesEmail(resource.data.targetEmail)
           && (resource.data.acceptedBy == '' || resource.data.acceptedBy == request.auth.uid));
-      allow create: if validInvitation(id);
-      allow update: if (usesEmail(resource.data.targetEmail) && request.auth.uid != resource.data.ownerUid
+      allow update: if usesEmail(resource.data.targetEmail) && request.auth.uid != resource.data.ownerUid
           && (resource.data.acceptedBy == '' || resource.data.acceptedBy == request.auth.uid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acceptedBy'])
           && request.resource.data.acceptedBy == request.auth.uid
           && getAfter(/databases/$(database)/documents/sharedDebts/$(id)).data.members
-            == [resource.data.ownerUid, request.auth.uid])
-        || changesRecipient(id);
-      allow delete: if isGoogleAccount(resource.data.ownerUid)
-        || closesShare(get(/databases/$(database)/documents/sharedDebts/$(id)).data, id);
+            == [resource.data.ownerUid, request.auth.uid];
     }
 
     match /sharedDebts/{id} {
       allow read: if canAccessShare(resource.data);
-      allow create: if validShare(id);
-      allow update: if (canAccessShare(resource.data)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['amount', 'awaitingFirstRecord'])
-          && validPersonBalance(request.resource.data)
-          && (request.resource.data.amount != 0 || !resource.data.get('awaitingFirstRecord', false))
-          && (!request.resource.data.get('awaitingFirstRecord', false)
-            || (resource.data.amount == 0 && isGoogleAccount(resource.data.ownerUid))))
-        || (isGoogleAccount(resource.data.ownerUid)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['person'])
-          && validName(request.resource.data.person))
-        || acceptsShare(id) || changesRecipient(id);
-      allow delete: if isGoogleAccount(resource.data.ownerUid) || closesShare(resource.data, id);
+      allow update: if acceptsShare(id);
     }
   }
 }
