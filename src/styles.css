@@ -979,10 +979,65 @@ dialog input {
   margin-top: 22px;
 }
 
+.shortcut-steps {
+  margin: 14px 0;
+  padding-inline-start: 24px;
+}
+
+.shortcut-steps > li + li, .shortcut-authorizations {
+  margin-top: 16px;
+}
+
+.shortcut-steps > li::marker {
+  color: var(--emphasis);
+  font-weight: 700;
+}
+
+.shortcut-steps h3, .shortcut-authorizations h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.shortcut-steps p {
+  margin-block: 4px 8px;
+}
+
+.shortcut-steps a.button {
+  text-decoration: none;
+  white-space: normal;
+}
+
+.shortcut-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+#shortcuts-code {
+  font-family: var(--amount-font);
+  font-size: .875rem;
+}
+
+.shortcut-help {
+  padding-block: 10px;
+  border-top: 1px solid var(--line);
+  font-size: .9375rem;
+}
+
+.shortcut-help summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
 .shortcut-devices {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+#shortcuts-status:empty {
+  display: none;
 }
 
 .shortcut-devices li {

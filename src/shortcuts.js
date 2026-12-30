@@ -97,19 +97,22 @@ export function setupShortcuts({currentAccount, onOpen, setError, toast}) {
             if (active()) {
                 code.value = result.code;
                 pairing.hidden = copy.hidden = false;
-                code.select();
             }
         });
     });
     copy.addEventListener('click', async () => {
         const attempt = generation;
+        const value = code.value;
+        if (!value) return;
+        setError(dialog);
         try {
-            await navigator.clipboard.writeText(code.value);
-            if (generation === attempt && dialog.open) toast('已複製配對碼。');
+            await navigator.clipboard.writeText(value);
+            if (generation === attempt && dialog.open) toast('已複製配對碼，請在捷徑的配對提示貼上。');
         } catch {
             if (generation === attempt && dialog.open) {
+                code.focus({preventScroll: true});
                 code.select();
-                setError(dialog, '請手動複製選取的配對碼。');
+                toast('請長按配對碼並選「拷貝」。');
             }
         }
     });
