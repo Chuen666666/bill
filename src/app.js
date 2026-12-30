@@ -97,10 +97,6 @@ const labelFor = (entry) =>
 const recordHistory = setupHistory(() => account);
 const shortcutSettings = setupShortcuts({
     currentAccount: () => account,
-    onOpen: () => {
-        accountMenu.open = false;
-        accountTrigger.focus();
-    },
     setError,
     toast
 });
