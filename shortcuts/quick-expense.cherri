@@ -9,12 +9,16 @@
 const tokenFile = "bill-ledger-shortcut-token.txt"
 const api = "https://bill.chuen666666.com/api/shortcuts"
 const storedToken = getFile(tokenFile, nil, false)
-@token: text
+// The in-app guide points to this fourth action in the Shortcuts editor.
+const pairingCode = text("")
 if storedToken {
     @token = trimWhitespace(getText(storedToken))
-}
-if !@token {
-    const code = prompt("貼上帳本「iOS 捷徑」產生的一次性配對碼", nil, "", false)
+} else {
+    const code = trimWhitespace(pairingCode)
+    if !code {
+        alert("請編輯捷徑，把帳本的配對碼貼到第 4 個空白「文字」動作，再執行捷徑。")
+        stop()
+    }
     const paired = getDictionary(jsonRequest("{api}/pair", "POST", {"code": "{code}"}))
     @token = getValue(paired, "token")
     if !@token {
@@ -47,7 +51,7 @@ if !@pendingID {
         item "對方多欠我":
             @direction = "owed"
     }
-    const expression = prompt("輸入正數金額或算式，例如 120÷2", nil, "", false)
+    const expression = prompt("輸入正數金額或算式。支援 + - * / ( )，例如 (120+30-10)*2/4", "Text", "", false)
     const draft = getDictionary(jsonRequest(api, "POST", {
         "personID": "{personID}",
         "direction": "{@direction}",
