@@ -73,6 +73,7 @@ async function authorizedDevice(reader, path) {
 
 export async function shortcutState(store, path, now = Date.now()) {
     const {uid, email, draft, receipt} = await authorizedDevice(store, path);
+    const pending = draft?.expiresAt > now ? draft : null;
     const [own, member, addressed] = await Promise.all([
         store.query('people', 'users/' + uid),
         store.query('sharedDebts', '', 'members', {op: 'ARRAY_CONTAINS', value: uid}),
@@ -93,8 +94,9 @@ export async function shortcutState(store, path, now = Date.now()) {
         people: choices.map(([name]) => name),
         personIDs: Object.fromEntries(choices),
         personIDsByPosition: choices.map(([, id]) => id),
-        pendingID: draft?.expiresAt > now ? draft.requestId : '',
-        pendingMessage: draft?.expiresAt > now ? draft.message : '',
+        draftState: pending ? 'pending' : 'none',
+        pendingID: pending?.requestId ?? '',
+        pendingMessage: pending?.message ?? '',
         lastMessage: receipt ? (receipt.settled ? '上次已記帳，並已結清。' : '上次已記帳。') : ''
     };
 }
@@ -140,7 +142,7 @@ export async function prepareShortcut(store, path, input, now = Date.now()) {
                 targetEmail: shared ? entry.targetEmail : ''
             }
         });
-        return {pendingID: requestId, pendingMessage: message};
+        return {draftState: 'pending', pendingID: requestId, pendingMessage: message};
     });
 }
 
@@ -151,17 +153,17 @@ export async function resolveShortcut(store, path, input, now = Date.now()) {
     return store.transact(async (tx) => {
         const {draft, receipt, ...device} = await authorizedDevice(tx, path);
         if (receipt?.requestId === pendingID) {
-            return {message: receipt.settled ? '已記帳，並已結清。' : '已記帳。'};
+            return {outcome: 'saved', message: receipt.settled ? '已記帳，並已結清。' : '已記帳。'};
         }
         if (draft?.requestId !== pendingID || draft.expiresAt <= now)
             throw new HttpError(409, 'shortcut-draft-unavailable');
         if (action === 'discard') {
             tx.set(path, receipt ? {...device, receipt} : device);
-            return {message: '已放棄，未新增記錄。'};
+            return {outcome: 'discarded', message: '已放棄，未新增記錄。'};
         }
         const result = await writeAdjustment(tx, await userFor(device), draft, now);
         tx.set(path, {...device, receipt: {requestId: pendingID, settled: result.settled}});
-        return {...result, message: result.settled ? '已記帳，並已結清。' : '已記帳。'};
+        return {...result, outcome: 'saved', message: result.settled ? '已記帳，並已結清。' : '已記帳。'};
     });
 }
 
