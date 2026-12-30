@@ -10,7 +10,7 @@ import {
     signOut,
     updateProfile
 } from 'firebase/auth';
-import {googleEmail, makeKey, personKey, personName, sumAmounts, validAmount} from './ledger.js';
+import {googleEmail, personKey, personName} from './ledger.js';
 
 const hasPerson = (entry) => entry.amount !== 0 || entry.awaitingFirstRecord === true;
 
@@ -22,7 +22,6 @@ export async function connectFirebase(config) {
     auth.languageCode = 'zh-TW';
     const {
         collection,
-        deleteField,
         doc,
         getDocFromServer,
         getDocsFromServer,
@@ -34,7 +33,6 @@ export async function connectFirebase(config) {
         orderBy,
         query,
         runTransaction,
-        serverTimestamp,
         where
     } = await import('firebase/firestore');
     const db = getFirestore(app);
@@ -42,11 +40,9 @@ export async function connectFirebase(config) {
     provider.setCustomParameters({prompt: 'select_account'});
 
     const people = (uid) => collection(db, 'users', uid, 'people');
-    const bindings = (uid) => collection(db, 'users', uid, 'sharedPeople');
     const recentPeople = (uid) => collection(db, 'users', uid, 'recentPeople');
     const contactNames = (uid) => collection(db, 'users', uid, 'contactNames');
     const shares = collection(db, 'sharedDebts');
-    const invitation = (id) => doc(db, 'shareInvitations', id);
 
     function watch(user, callback, onError) {
         const {uid, email, emailVerified} = user;
@@ -57,7 +53,6 @@ export async function connectFirebase(config) {
         let contacts;
         let sharedUnavailable = false;
         const retiring = new Set();
-        let watching = true;
         const options = {includeMetadataChanges: true};
         const notify = () => {
             if (!own || contacts === undefined || (!shared && !sharedUnavailable)) return;
@@ -76,12 +71,7 @@ export async function connectFirebase(config) {
             for (const entry of entries) {
                 if (hasPerson(entry) || retiring.has(entry.id)) continue;
                 retiring.add(entry.id);
-                updateAmount(
-                    uid,
-                    entry,
-                    (current) => (hasPerson(current) ? undefined : 0),
-                    () => watching
-                )
+                requestPerson(uid, 'retire-zero', {id: entry.id, kind: entry.kind})
                     .catch(() => {
                         // Leave old zero balances hidden if their cleanup cannot be committed.
                     })
@@ -121,7 +111,6 @@ export async function connectFirebase(config) {
         );
         const stopSync = onSnapshotsInSync(db, notify);
         return () => {
-            watching = false;
             stopSync();
             stopOwn();
             stopShared();
@@ -185,246 +174,44 @@ export async function connectFirebase(config) {
         });
     }
 
-    async function renamePerson(uid, entry, name) {
-        const person = personName(name);
-        if (!person || person.length > 40) throw new Error('invalid-entry');
-        const shared = entry.kind === 'shared';
-        const reference = doc(shared ? shares : people(uid), entry.id);
-        const replacement = shared ? reference : doc(people(uid), await personKey(person));
-        return runTransaction(db, async (transaction) => {
-            const current = (await transaction.get(reference)).data();
-            if (!current || !hasPerson(current)) throw new Error('amount-changed');
-
-            if (shared) {
-                if (current.targetEmail !== entry.targetEmail) throw new Error('recipient-changed');
-                renameSharedPerson(transaction, reference, current, uid, person);
-            } else if (replacement.id === reference.id) {
-                transaction.update(reference, {person});
-            } else {
-                const duplicate = (await transaction.get(replacement)).data();
-                if (duplicate && hasPerson(duplicate)) throw new Error('person-exists');
-                transaction.set(replacement, {...current, person});
-                removeVirtualPerson(transaction, reference, current);
-            }
-            return replacement.id;
+    async function requestPerson(uid, operation, payload) {
+        const user = auth.currentUser;
+        if (!user || user.uid !== uid) throw new Error('auth-required');
+        const response = await fetch('/api/people/' + operation, {
+            method: 'POST',
+            headers: {Authorization: 'Bearer ' + (await user.getIdToken()), 'Content-Type': 'application/json'},
+            body: JSON.stringify(payload),
+            cache: 'no-store',
+            signal: AbortSignal.timeout(20000)
         });
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !data) throw new Error(data?.error ?? 'history-unavailable');
+        return data;
     }
 
-    function renameSharedPerson(transaction, reference, current, uid, person) {
-        if (current.ownerUid === uid) {
-            transaction.update(reference, {person});
-            return {...current, person};
-        }
-        transaction.set(doc(contactNames(uid), current.ownerUid), {person});
-        return {...current, contactName: person};
-    }
+    const identity = ({id, kind, targetEmail}) => ({id, kind, targetEmail});
 
-    async function withBindingPair(uid, email, target, bind) {
-        const [first, second] = (await Promise.all([makeKey(email), makeKey(target)])).sort();
-        const pair = doc(db, 'sharingPairs', first, 'peers', second);
-        for (let attempt = 0; ; attempt++) {
-            // The web SDK cannot query inside a transaction. Recheck the pair revision after querying.
-            const revision = (await getDocFromServer(pair)).data()?.revision;
-            const incoming = await getDocsFromServer(
-                query(shares, where('targetEmail', '==', email), where('ownerEmail', '==', target))
-            );
-            const match = incoming.docs.find((item) => {
-                const entry = item.data();
-                return entry.ownerUid !== uid && hasPerson(entry);
-            })?.ref;
-            try {
-                return await runTransaction(db, async (transaction) => {
-                    const currentRevision = (await transaction.get(pair)).data()?.revision;
-                    if (currentRevision !== revision) throw new Error('binding-changed');
-                    const result = await bind(transaction, match);
-                    transaction.set(pair, {revision: doc(shares).id});
-                    return result;
-                });
-            } catch (error) {
-                const retry = error.message === 'binding-changed' || (match && error.code === 'permission-denied');
-                if (!retry || attempt >= 2) throw error;
-            }
-        }
+    async function renamePerson(uid, entry, person) {
+        return (await requestPerson(uid, 'rename', {...identity(entry), person})).id;
     }
 
     async function bindPerson(account, {person, email, entry}) {
-        const ownerUid = account.uid;
-        const ownerEmail = googleEmail(account.email ?? '');
-        const targetEmail = googleEmail(email);
-        const ownerName = personName(account.displayName || ownerEmail).slice(0, 100);
-        const name = personName(entry?.person ?? person);
-        if (targetEmail === ownerEmail) throw new Error('invite-self');
-        if (!ownerEmail || !targetEmail || targetEmail.length > 254 || !name || name.length > 40)
-            throw new Error('invalid-entry');
-        const binding = doc(bindings(ownerUid), await makeKey(targetEmail));
-        const virtual = entry ? doc(people(ownerUid), entry.id) : null;
-
-        return withBindingPair(ownerUid, ownerEmail, targetEmail, async (transaction, incoming) => {
-            const mapping = (await transaction.get(binding)).data();
-            const original = virtual ? (await transaction.get(virtual)).data() : undefined;
-            if (virtual && (!original || !hasPerson(original))) throw new Error('amount-changed');
-            if (!mapping && incoming) {
-                const reverse = (await transaction.get(incoming)).data();
-                if (!reverse || reverse.ownerEmail !== targetEmail || reverse.targetEmail !== ownerEmail)
-                    throw new Error('binding-changed');
-                if (hasPerson(reverse)) {
-                    if (!original) {
-                        const renamed = renameSharedPerson(transaction, incoming, reverse, ownerUid, name);
-                        return {...renamed, id: incoming.id, kind: 'shared', renamed: true};
-                    }
-                    return mergeIncomingShare(transaction, incoming, reverse, ownerUid, virtual, original);
-                }
-            }
-
-            const reference = mapping ? doc(shares, mapping.shareId) : doc(shares);
-            const current = mapping ? (await transaction.get(reference)).data() : undefined;
-            if (mapping && (!current || current.targetEmail !== targetEmail)) throw new Error('share-missing');
-            if (current && hasPerson(current) && !original) {
-                const renamed = renameSharedPerson(transaction, reference, current, ownerUid, name);
-                return {...renamed, id: reference.id, kind: 'shared', renamed: true};
-            }
-            const currentAmount = current?.amount ?? 0;
-            const originalAmount = original?.amount ?? 0;
-            const amount = sumAmounts([currentAmount, originalAmount]);
-            if (!validAmount(amount)) throw new Error('amount-limit');
-            const awaitingFirstRecord = currentAmount === 0 && originalAmount === 0;
-            const identity = {ownerUid, ownerName, ownerEmail, targetEmail};
-            const record = {
-                ...(current ?? {...identity, person: original?.person ?? name, members: [ownerUid]}),
-                amount
-            };
-            if (awaitingFirstRecord) record.awaitingFirstRecord = true;
-            else delete record.awaitingFirstRecord;
-
-            if (!current) {
-                transaction.set(invitation(reference.id), {...identity, acceptedBy: ''});
-                transaction.set(reference, record);
-                transaction.set(binding, {shareId: reference.id});
-            } else if (awaitingFirstRecord) {
-                if (!current.awaitingFirstRecord) transaction.update(reference, {awaitingFirstRecord: true});
-            } else {
-                saveAmount(transaction, reference, current, amount, binding);
-            }
-            if (virtual) removeVirtualPerson(transaction, virtual, original);
-            if (!hasPerson(record)) return null;
-            transaction.delete(doc(recentPeople(ownerUid), binding.id));
-            return {...record, id: reference.id, kind: 'shared'};
-        });
-    }
-
-    async function mergeIncomingShare(transaction, reference, current, uid, virtual, original) {
-        const alias = doc(contactNames(uid), current.ownerUid);
-        const contactName = (await transaction.get(alias)).data()?.person;
-        const binding = doc(bindings(current.ownerUid), await makeKey(current.targetEmail));
-        // The existing owner and the person binding the virtual record see opposite signs.
-        const amount = sumAmounts([current.amount, -original.amount]);
-        const stillNew = current.awaitingFirstRecord && amount === 0;
-        if (!stillNew) saveAmount(transaction, reference, current, amount, binding);
-        removeVirtualPerson(transaction, virtual, original);
-        if (amount === 0 && !stillNew) return null;
-        if (!contactName) transaction.set(alias, {person: original.person});
-        const result = {
-            ...current,
-            amount,
-            contactName: contactName ?? original.person,
-            id: reference.id,
-            kind: 'shared'
-        };
-        if (!stillNew) delete result.awaitingFirstRecord;
-        return result;
-    }
-
-    function removeVirtualPerson(transaction, reference, entry) {
-        // Release the pending record for zero-balance cleanup after moving or binding it.
-        if (entry.awaitingFirstRecord) transaction.update(reference, {awaitingFirstRecord: deleteField()});
-        else transaction.delete(reference);
-    }
-
-    function removeShare(transaction, reference, binding) {
-        transaction.delete(reference);
-        transaction.delete(invitation(reference.id));
-        transaction.delete(binding);
-    }
-
-    function settleShare(transaction, reference, entry, binding) {
-        transaction.set(doc(recentPeople(entry.ownerUid), binding.id), {
-            shareId: reference.id,
-            person: entry.person,
-            targetEmail: entry.targetEmail,
-            settledAt: serverTimestamp()
-        });
-        removeShare(transaction, reference, binding);
-    }
-
-    function saveAmount(transaction, reference, current, amount, binding) {
-        if (!validAmount(amount)) throw new Error('amount-limit');
-        if (amount !== 0) transaction.update(reference, {amount, awaitingFirstRecord: deleteField()});
-        else if (binding) settleShare(transaction, reference, current, binding);
-        else transaction.delete(reference);
-    }
-
-    async function updateAmount(uid, entry, nextAmount, active = () => true) {
-        const shared = entry.kind === 'shared';
-        const reference = doc(shared ? shares : people(uid), entry.id);
-        const binding = shared ? doc(bindings(entry.ownerUid), await makeKey(entry.targetEmail)) : null;
-        return runTransaction(db, async (transaction) => {
-            if (!active()) return;
-            const current = (await transaction.get(reference)).data();
-            if (!active()) return;
-            if (!current) throw new Error('amount-changed');
-            if (shared && current.targetEmail !== entry.targetEmail) throw new Error('recipient-changed');
-            const amount = nextAmount(current);
-            if (amount === undefined) return;
-            saveAmount(transaction, reference, current, amount, binding);
-            return amount;
-        });
+        return (
+            await requestPerson(account.uid, 'bind', {
+                person,
+                email,
+                virtualId: entry?.id,
+                displayName: account.displayName
+            })
+        ).entry;
     }
 
     async function changeRecipient(uid, entry, email) {
-        const targetEmail = googleEmail(email);
-        if (!targetEmail || targetEmail.length > 254) throw new Error('invalid-entry');
-        if (targetEmail === entry.ownerEmail) throw new Error('invite-self');
-        if (targetEmail === entry.targetEmail) throw new Error('same-recipient');
-        const previousBinding = doc(bindings(uid), await makeKey(entry.targetEmail));
-        const nextBinding = doc(bindings(uid), await makeKey(targetEmail));
-        const reference = doc(shares, entry.id);
-        return runTransaction(db, async (transaction) => {
-            const current = (await transaction.get(reference)).data();
-            if (!current || current.ownerUid !== uid) throw new Error('share-missing');
-            if (current.targetEmail !== entry.targetEmail) throw new Error('recipient-changed');
-            if ((await transaction.get(nextBinding)).exists()) throw new Error('person-exists');
-            const membership = {targetEmail, members: [uid]};
-            transaction.update(reference, membership);
-            transaction.update(invitation(entry.id), {targetEmail, acceptedBy: ''});
-            transaction.delete(previousBinding);
-            transaction.set(nextBinding, {shareId: entry.id});
-            return {...current, ...membership, id: entry.id, kind: 'shared'};
-        });
+        return (await requestPerson(uid, 'change-recipient', {...identity(entry), email})).entry;
     }
 
     async function unlink(uid, entry) {
-        const reference = doc(shares, entry.id);
-        const binding = doc(bindings(uid), await makeKey(entry.targetEmail));
-        return runTransaction(db, async (transaction) => {
-            const current = (await transaction.get(reference)).data();
-            if (!current || current.ownerUid !== uid) throw new Error('share-missing');
-            if (current.targetEmail !== entry.targetEmail) throw new Error('recipient-changed');
-            const virtual = doc(people(uid), await personKey(current.person));
-            const privateEntry = (await transaction.get(virtual)).data();
-            const amount = sumAmounts([privateEntry?.amount ?? 0, current.amount]);
-            if (!validAmount(amount)) throw new Error('amount-limit');
-            const settled = amount === 0 && !current.awaitingFirstRecord;
-            if (settled) {
-                if (privateEntry && !privateEntry.awaitingFirstRecord) transaction.delete(virtual);
-                settleShare(transaction, reference, current, binding);
-            } else {
-                const privatePerson = {person: privateEntry?.person ?? current.person, amount};
-                if (amount === 0) privatePerson.awaitingFirstRecord = true;
-                transaction.set(virtual, privatePerson);
-                removeShare(transaction, reference, binding);
-            }
-            return settled;
-        });
+        return (await requestPerson(uid, 'unlink', identity(entry))).settled;
     }
 
     return {

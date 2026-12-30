@@ -16,7 +16,12 @@ export default defineConfig({
                     const worker = read('./src/service-worker.js');
                     const manifest = read('./public/manifest.webmanifest');
                     const icons = JSON.parse(manifest).icons.map((icon) => icon.src);
-                    const publicFiles = ['manifest.webmanifest', 'icons/apple-touch-icon.png', ...icons];
+                    const publicFiles = [
+                        'theme-init.js',
+                        'manifest.webmanifest',
+                        'icons/apple-touch-icon.png',
+                        ...icons
+                    ];
                     const hash = createHash('sha256').update(worker);
 
                     for (const path of publicFiles) hash.update(read('./public/' + path));

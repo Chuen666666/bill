@@ -60,11 +60,12 @@ export function createStore(projectId, token, api = 'https://firestore.googleapi
     const commit = (writes, transaction) => post(':commit', {writes, transaction});
     const get = async (path, transaction) => (await getMany([path], transaction)).get(path);
 
-    async function query(collectionId, parent, field, filter, descending, limit) {
+    async function runQuery(collectionId, parent, field, filter, descending, limit, transaction) {
         const result = await post((parent ? '/' + parent : '') + ':runQuery', {
+            transaction,
             structuredQuery: {
                 from: [{collectionId}],
-                where: filter && {fieldFilter: {field: {fieldPath: field}, op: filter.op, value: encode(filter.value)}},
+                where: filter,
                 orderBy:
                     descending == null
                         ? undefined
@@ -80,6 +81,10 @@ export function createStore(projectId, token, api = 'https://firestore.googleapi
             }));
     }
 
+    const fieldFilter = (field, op, value) => ({fieldFilter: {field: {fieldPath: field}, op, value: encode(value)}});
+    const query = (collectionId, parent, field, filter, descending, limit) =>
+        runQuery(collectionId, parent, field, filter && fieldFilter(field, filter.op, filter.value), descending, limit);
+
     async function transact(work) {
         for (let attempt = 0; ; attempt++) {
             const {transaction} = await post(':beginTransaction', {});
@@ -88,6 +93,23 @@ export function createStore(projectId, token, api = 'https://firestore.googleapi
                 const result = await work({
                     get: (path) => get(path, transaction),
                     getMany: (paths) => getMany(paths, transaction),
+                    findEqual: (collectionId, values) =>
+                        runQuery(
+                            collectionId,
+                            '',
+                            undefined,
+                            {
+                                compositeFilter: {
+                                    op: 'AND',
+                                    filters: Object.entries(values).map(([field, value]) =>
+                                        fieldFilter(field, 'EQUAL', value)
+                                    )
+                                }
+                            },
+                            undefined,
+                            undefined,
+                            transaction
+                        ),
                     set: (path, data) => writes.push(set(path, data)),
                     remove: (path) => writes.push(remove(path))
                 });

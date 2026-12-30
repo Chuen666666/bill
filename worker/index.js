@@ -2,6 +2,7 @@ import {authenticate, firestoreToken, serviceAccount} from './auth.js';
 import {HttpError} from './errors.js';
 import {createStore} from './firestore.js';
 import {expireHistory, readHistory, recordAdjustment} from './history.js';
+import {managePerson} from './people.js';
 import {deliverPush, manageDevice, retryPush} from './push.js';
 import {
     expireShortcutData,
@@ -16,7 +17,15 @@ import {
 } from './shortcuts.js';
 
 function json(body, status = 200) {
-    return Response.json(body, {status, headers: {'Cache-Control': 'no-store'}});
+    return Response.json(body, {
+        status,
+        headers: {
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff',
+            'Referrer-Policy': 'no-referrer',
+            'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'"
+        }
+    });
 }
 
 async function readBody(request) {
@@ -87,6 +96,9 @@ async function handleApi(request, path, env, ctx) {
         return json({publicKey: env.VAPID_PRIVATE_KEY ? (env.VAPID_PUBLIC_KEY ?? null) : null});
     }
     const store = createStore(account.project_id, await firestoreToken(account));
+    if (path.startsWith('/api/people/') && request.method === 'POST') {
+        return json(await managePerson(store, user, path.slice('/api/people/'.length), await readBody(request)));
+    }
     if (path === '/api/history') {
         if (request.method === 'GET') return json({records: await readHistory(store, user)});
         if (request.method === 'POST') {

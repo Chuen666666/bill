@@ -41,7 +41,11 @@ export async function manageDevice(store, user, subscription, remove) {
         !/^[\w-]{22}(==)?$/u.test(auth)
     )
         throw new HttpError(400, 'invalid-subscription');
-    await store.transact((tx) => tx.set(path, {userKey: user.key, endpoint, keys: {p256dh, auth}}));
+    await store.transact(async (tx) => {
+        const existing = await tx.get(path);
+        if (existing && existing.userKey !== user.key) throw new HttpError(409, 'subscription-owner-mismatch');
+        tx.set(path, {userKey: user.key, endpoint, keys: {p256dh, auth}});
+    });
 }
 
 async function send(device, id, env) {
