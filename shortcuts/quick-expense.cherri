@@ -5,6 +5,7 @@
 #define name 欠款帳本快速記帳
 #define version 18.4
 #define color green
+#define inputs text
 
 const tokenFile = "bill-ledger-shortcut-token.txt"
 const api = "https://bill.chuen666666.com/api/shortcuts"
@@ -14,12 +15,21 @@ const pairingCode = text("")
 if storedToken {
     @token = trimWhitespace(getText(storedToken))
 } else {
-    const code = trimWhitespace(pairingCode)
-    if !code {
-        alert("請編輯捷徑，把帳本的配對碼貼到第 4 個空白「文字」動作，再執行捷徑。")
+    @code = trimWhitespace(pairingCode)
+    // Validate the launch input before sending it. Daily runs do not read the clipboard.
+    if ShortcutInput {
+        const incoming = trimWhitespace(getText(ShortcutInput))
+        const matches = matchText('^(?:[A-F0-9]{4}-){4}[A-F0-9]{4}$', incoming, false)
+        const matchCount = count(matches)
+        if matchCount == 1 {
+            @code = incoming
+        }
+    }
+    if !@code {
+        alert("請到帳本的「iOS 捷徑」按「複製並開啟捷徑」。也可以把配對碼貼到第 4 個空白「文字」動作。")
         stop()
     }
-    const paired = getDictionary(jsonRequest("{api}/pair", "POST", {"code": "{code}"}))
+    const paired = getDictionary(jsonRequest("{api}/pair", "POST", {"code": "{@code}"}))
     @token = getValue(paired, "token")
     if !@token {
         alert("沒有取得授權。請確認配對碼，或從帳本產生新的配對碼。")

@@ -20,12 +20,15 @@ export function setupShortcuts({currentAccount, setError, toast}) {
     const code = byId('shortcuts-code');
     const pair = byId('shortcuts-pair');
     const copy = byId('shortcuts-copy');
+    const launch = byId('shortcuts-launch');
+    const openShortcut = byId('shortcuts-open');
+    const launchFallback = byId('shortcuts-launch-fallback');
     const status = byId('shortcuts-status');
     const list = byId('shortcuts-devices');
     let generation = 0;
 
     function clearCode() {
-        pairing.hidden = copy.hidden = true;
+        pairing.hidden = copy.hidden = launch.hidden = launchFallback.hidden = true;
         code.value = '';
     }
 
@@ -97,11 +100,11 @@ export function setupShortcuts({currentAccount, setError, toast}) {
             const result = await request(user, 'POST');
             if (active()) {
                 code.value = result.code;
-                pairing.hidden = copy.hidden = false;
+                pairing.hidden = copy.hidden = launch.hidden = false;
             }
         });
     });
-    copy.addEventListener('click', async () => {
+    async function copyCode(button) {
         const attempt = generation;
         const value = code.value;
         if (!value) return;
@@ -125,13 +128,20 @@ export function setupShortcuts({currentAccount, setError, toast}) {
             }
         }
         if (generation !== attempt || !dialog.open) return;
-        if (copied) {
-            copy.focus({preventScroll: true});
-            toast('已複製配對碼，請貼到捷徑的第 4 個「文字」動作。');
-        } else {
+        if (!copied) {
             toast('請長按配對碼並選「拷貝」。');
+            return;
         }
-    });
+        button.focus({preventScroll: true});
+        if (button === launch) {
+            launchFallback.hidden = false;
+            window.location.assign(openShortcut.href);
+        } else {
+            toast('已複製配對碼，請貼到捷徑的第 4 個「文字」動作。');
+        }
+    }
+    launch.addEventListener('click', () => copyCode(launch));
+    copy.addEventListener('click', () => copyCode(copy));
     dialog.addEventListener('close', () => {
         if (dialog.open) return;
         generation++;
