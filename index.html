@@ -229,23 +229,78 @@
                         <i data-lucide="x"></i>
                     </button>
                 </div>
-                <p class="field-hint">配對一次，就能在捷徑裡新增記錄。</p>
-                <p class="field-hint">
-                    <a href="https://github.com/Chuen666666/bill/blob/main/docs/ios-shortcuts.md">查看捷徑設定步驟</a>
-                </p>
-                <div id="shortcuts-pairing" hidden>
-                    <label for="shortcuts-code">一次性配對碼（10 分鐘有效）</label>
-                    <input id="shortcuts-code" type="text" readonly autocomplete="off" spellcheck="false" />
-                </div>
-                <div class="dialog-actions">
-                    <a class="button secondary" href="/bill-quick-entry.shortcut" download>下載快速記帳捷徑</a>
-                    <button class="button secondary" id="shortcuts-copy" type="button" hidden>複製配對碼</button>
-                    <button class="button primary" id="shortcuts-pair" type="button">產生配對碼</button>
-                </div>
+                <p class="field-hint">第一次只要貼上配對碼。之後選人、輸入和入帳都可以在捷徑完成。</p>
                 <p class="form-error" role="alert" hidden></p>
-                <h3>已授權捷徑</h3>
-                <div class="field-hint" id="shortcuts-status" role="status"></div>
-                <ul class="shortcut-devices" id="shortcuts-devices"></ul>
+                <ol class="shortcut-steps">
+                    <li>
+                        <h3>下載並加入捷徑</h3>
+                        <p class="field-hint">
+                            用 iPhone 下載範本，從 Safari 的下載項目或「檔案」打開
+                            <code>bill-quick-entry.shortcut</code>，點「加入捷徑」。
+                        </p>
+                        <a class="button secondary" href="/bill-quick-entry.shortcut" download>下載快速記帳捷徑</a>
+                    </li>
+                    <li>
+                        <h3>產生並複製配對碼</h3>
+                        <p class="field-hint" id="shortcuts-code-hint">
+                            配對碼有五組，每組四個英數字元，以短橫線隔開。10 分鐘內有效且只能使用一次。
+                        </p>
+                        <div id="shortcuts-pairing" hidden>
+                            <label for="shortcuts-code">一次性配對碼</label>
+                            <input
+                                id="shortcuts-code"
+                                type="text"
+                                readonly
+                                autocomplete="off"
+                                spellcheck="false"
+                                aria-describedby="shortcuts-code-hint"
+                            />
+                        </div>
+                        <div class="shortcut-actions">
+                            <button class="button primary" id="shortcuts-pair" type="button">產生配對碼</button>
+                            <button class="button secondary" id="shortcuts-copy" type="button" hidden>
+                                複製配對碼
+                            </button>
+                        </div>
+                    </li>
+                    <li>
+                        <h3>第一次執行時貼上</h3>
+                        <p class="field-hint">
+                            打開「捷徑」App，點「欠款帳本快速記帳」。看到
+                            <strong>貼上帳本「iOS 捷徑」產生的一次性配對碼</strong>
+                            時，把整串碼貼到輸入框並確認。
+                        </p>
+                        <p class="field-hint">
+                            若系統詢問，允許貼上、連線到 <strong>bill.chuen666666.com</strong>，以及讀寫 iCloud Drive
+                            的「Shortcuts」資料夾。配對成功後會顯示選人畫面，網址和其他設定都已填好。
+                        </p>
+                    </li>
+                </ol>
+                <details class="shortcut-help">
+                    <summary>怎麼記帳和重試</summary>
+                    <p class="field-hint">
+                        選人後，先選「我多欠對方」或「對方多欠我」，再輸入正數金額或算式，例如
+                        <code>120÷2</code>。核對對象和方向後，點「確認入帳」。如果還沒建立人物，先到帳本的總覽新增。
+                    </p>
+                    <p class="field-hint">
+                        送出後若斷線，先重開捷徑。待確認的記錄會在 15
+                        分鐘內重新出現，已成功入帳則會在選人畫面顯示上次結果。
+                    </p>
+                </details>
+                <details class="shortcut-help">
+                    <summary>配對碼失效或想換帳號</summary>
+                    <p class="field-hint">配對碼已用過或過期時，按「產生配對碼」取得新的一組。</p>
+                    <p class="field-hint">
+                        若捷徑已配對，先在下方撤銷舊授權，再到「檔案」→ iCloud Drive →「Shortcuts」刪除
+                        <code>bill-ledger-shortcut-token.txt</code>。重新執行捷徑時，就能貼上新配對碼。
+                        授權檔可能同步到同一 Apple 帳號的其他裝置。
+                    </p>
+                </details>
+                <section class="shortcut-authorizations" aria-labelledby="shortcuts-authorizations-title">
+                    <h3 id="shortcuts-authorizations-title">已授權捷徑</h3>
+                    <p class="field-hint" id="shortcuts-status" role="status"></p>
+                    <ul class="shortcut-devices" id="shortcuts-devices"></ul>
+                </section>
             </dialog>
             <dialog id="nickname-dialog" aria-labelledby="nickname-title">
                 <form id="nickname-form">
