@@ -106,15 +106,30 @@ export function setupShortcuts({currentAccount, setError, toast}) {
         const value = code.value;
         if (!value) return;
         setError(dialog);
+        code.focus({preventScroll: true});
+        code.setSelectionRange(0, value.length);
+
+        // Attempt the selected-input copy while Safari still has the original user gesture.
+        let copied = false;
         try {
-            await navigator.clipboard.writeText(value);
-            if (generation === attempt && dialog.open) toast('已複製配對碼，請在捷徑的配對提示貼上。');
+            copied = document.execCommand('copy');
         } catch {
-            if (generation === attempt && dialog.open) {
-                code.focus({preventScroll: true});
-                code.select();
-                toast('請長按配對碼並選「拷貝」。');
+            // The async clipboard may still be available.
+        }
+        if (!copied && navigator.clipboard?.writeText) {
+            try {
+                await navigator.clipboard.writeText(value);
+                copied = true;
+            } catch {
+                // Leave the code selected so the system's Copy action can be used.
             }
+        }
+        if (generation !== attempt || !dialog.open) return;
+        if (copied) {
+            copy.focus({preventScroll: true});
+            toast('已複製配對碼，請貼到捷徑的第 4 個「文字」動作。');
+        } else {
+            toast('請長按配對碼並選「拷貝」。');
         }
     });
     dialog.addEventListener('close', () => {
