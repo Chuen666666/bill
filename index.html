@@ -56,23 +56,25 @@
                             <button class="button" id="nickname-button" type="button">
                                 <i data-lucide="pen-line"></i> 更改暱稱
                             </button>
-                            <button class="button" id="shortcuts-button" type="button" aria-haspopup="dialog">
-                                iOS 捷徑
-                            </button>
                             <button class="button" id="sign-out-button" type="button">
                                 <i data-lucide="log-out"></i> 登出
                             </button>
                         </div>
                     </details>
-                    <button
-                        class="button secondary theme-toggle"
-                        id="theme-toggle"
-                        type="button"
-                        aria-label="切換為深色模式"
-                    >
-                        <span id="theme-sun" hidden><i data-lucide="sun" aria-hidden="true"></i></span>
-                        <span id="theme-moon"><i data-lucide="moon" aria-hidden="true"></i></span>
-                    </button>
+                    <div class="topbar-actions">
+                        <button class="button secondary" id="shortcuts-button" type="button" aria-haspopup="dialog">
+                            iOS 捷徑
+                        </button>
+                        <button
+                            class="button secondary theme-toggle"
+                            id="theme-toggle"
+                            type="button"
+                            aria-label="切換為深色模式"
+                        >
+                            <span id="theme-sun" hidden><i data-lucide="sun" aria-hidden="true"></i></span>
+                            <span id="theme-moon"><i data-lucide="moon" aria-hidden="true"></i></span>
+                        </button>
+                    </div>
                 </div>
             </header>
             <main class="frame" id="ledger-main" hidden>

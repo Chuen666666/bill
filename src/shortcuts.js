@@ -13,7 +13,8 @@ async function request(user, method, body) {
     return response.json();
 }
 
-export function setupShortcuts({currentAccount, onOpen, setError, toast}) {
+export function setupShortcuts({currentAccount, setError, toast}) {
+    const trigger = byId('shortcuts-button');
     const dialog = byId('shortcuts-dialog');
     const pairing = byId('shortcuts-pairing');
     const code = byId('shortcuts-code');
@@ -77,9 +78,9 @@ export function setupShortcuts({currentAccount, onOpen, setError, toast}) {
         }
     }
 
-    byId('shortcuts-button').addEventListener('click', () => {
+    trigger.addEventListener('click', () => {
         if (!currentAccount()) return;
-        onOpen();
+        trigger.focus({preventScroll: true});
         clearCode();
         list.replaceChildren();
         pair.disabled = false;
