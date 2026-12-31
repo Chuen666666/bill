@@ -89,17 +89,19 @@ export function setupHistory(currentAccount) {
 
     async function refreshEmail() {
         const user = currentAccount();
-        if (!user || view.hidden || email?.saving) return;
-        const loading = {};
+        if (!user || email?.loading || email?.saving) return;
+        const loading = {loading: true};
         email = loading;
         emailButton.disabled = true;
         emailStatus.textContent = '正在載入 Email 通知設定…';
         try {
-            const settings = await request(user, '/email');
+            const settings = await request(user, '/email', 'POST');
             if (currentAccount() === user && email === loading) renderEmail(settings);
         } catch {
-            if (currentAccount() === user && email === loading)
+            if (currentAccount() === user && email === loading) {
+                email = undefined;
                 emailStatus.textContent = '目前無法載入 Email 通知設定。';
+            }
         }
     }
 
@@ -146,7 +148,11 @@ export function setupHistory(currentAccount) {
             push = {publicKey, registration, subscription, enabled};
             pushButton.textContent = enabled ? '關閉 PWA 推播' : '開啟 PWA 推播';
             pushButton.disabled = !enabled && !publicKey;
-            pushStatus.textContent = enabled || publicKey ? '只套用在這個瀏覽器或已安裝的 PWA。' : '推播目前無法開啟。';
+            pushStatus.textContent = enabled
+                ? '此裝置已開啟 PWA 推播。'
+                : publicKey
+                  ? '首次開啟時，請允許瀏覽器通知。'
+                  : '推播目前無法開啟。';
         } catch {
             if (currentAccount() === user) pushStatus.textContent = '目前無法載入推播設定。';
         }
@@ -208,12 +214,16 @@ export function setupHistory(currentAccount) {
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden) refresh();
     });
-    window.addEventListener('online', refresh);
+    window.addEventListener('online', () => {
+        refresh();
+        refreshEmail();
+    });
     window.setInterval(() => {
         if (!document.hidden && navigator.onLine) refresh();
     }, 30000);
 
     return {
+        initializeEmail: refreshEmail,
         open() {
             refresh();
             refreshEmail();
