@@ -240,6 +240,7 @@
                             用 iPhone 下載範本，從 Safari 的下載項目或「檔案」打開
                             <code>欠款帳本快速記帳.shortcut</code>，點「加入捷徑」。
                         </p>
+                        <p class="field-hint">更新時，請先在「捷徑」App 刪除舊版快速記帳捷徑，再下載並匯入新版。</p>
                         <a
                             class="button secondary"
                             href="/欠款帳本快速記帳.shortcut"
@@ -249,19 +250,19 @@
                         <details class="shortcut-help">
                             <summary>重複下載或更新捷徑</summary>
                             <p class="field-hint">
-                                即使檔名多了「(1)」，也請從 Safari
-                                的下載清單開啟剛下載的那一份。匯入時若出現取代提示，選擇取代。
-                            </p>
-                            <p class="field-hint">
-                                匯入後，在「捷徑」App
-                                確認新版的名稱是「欠款帳本快速記帳」。如果舊版占用了這個名稱，先替舊版改名，再把新版改成這個名稱。
+                                你可以在「檔案」App 先刪除以前下載的 <code>.shortcut</code> 檔。若檔名已多了「(1)」，從
+                                Safari 下載清單開啟剛下載的那一份即可。匯入時若詢問是否取代，選擇取代。
                             </p>
                         </details>
                     </li>
                     <li>
                         <h3>產生配對碼並開啟捷徑</h3>
-                        <p class="field-hint" id="shortcuts-code-hint">
-                            匯入後回到這裡，點「產生配對碼」，再點「複製並開啟捷徑」。配對碼 10 分鐘內有效。
+                        <p class="field-hint">
+                            按「複製並開啟捷徑」前，請確認剛匯入的最新版在「捷徑」App 裡叫
+                            <strong>欠款帳本快速記帳</strong>。按鈕會依這個名稱開啟捷徑，名稱不同時請先改名。
+                        </p>
+                        <p class="field-hint" id="shortcuts-pairing-hint">
+                            第一次配對時，回到這裡點「產生配對碼」，再點「複製並開啟捷徑」。配對碼 10 分鐘內有效。
                         </p>
                         <div id="shortcuts-pairing" hidden>
                             <label for="shortcuts-code">一次性配對碼</label>
@@ -271,7 +272,7 @@
                                 readonly
                                 autocomplete="off"
                                 spellcheck="false"
-                                aria-describedby="shortcuts-code-hint"
+                                aria-describedby="shortcuts-pairing-hint"
                             />
                         </div>
                         <div class="shortcut-actions">
