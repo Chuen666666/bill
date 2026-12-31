@@ -13,8 +13,24 @@ export function emailAvailable(env) {
 export async function emailSettings(store, user, env) {
     return {
         available: emailAvailable(env),
-        enabled: Boolean(await store.get(preferences(user.key)))
+        enabled: Boolean((await store.get(preferences(user.key)))?.subscription)
     };
+}
+
+function enabledPreference(user) {
+    return {address: user.email, subscription: crypto.randomUUID()};
+}
+
+export async function initializeEmailSettings(store, user, env) {
+    if (!emailAvailable(env)) return emailSettings(store, user, env);
+    const path = preferences(user.key);
+    const existing = await store.get(path);
+    if (existing) return {available: true, enabled: Boolean(existing.subscription)};
+    return store.transact(async (tx) => {
+        const current = await tx.get(path);
+        if (!current) tx.set(path, enabledPreference(user));
+        return {available: true, enabled: !current || Boolean(current.subscription)};
+    });
 }
 
 export async function changeEmailSettings(store, user, env, {enabled}) {
@@ -24,17 +40,17 @@ export async function changeEmailSettings(store, user, env, {enabled}) {
     const path = preferences(user.key);
     await store.transact(async (tx) => {
         const current = await tx.get(path);
-        if (enabled && !current) {
-            tx.set(path, {address: user.email, subscription: crypto.randomUUID()});
+        if (enabled && !current?.subscription) {
+            tx.set(path, enabledPreference(user));
         }
-        if (!enabled && current) tx.remove(path);
+        if (!enabled && current?.enabled !== false) tx.set(path, {enabled: false});
     });
     return {available, enabled};
 }
 
 export async function queueEmail(tx, id, recipient, now) {
     const preference = await tx.get(preferences(recipient));
-    if (!preference) return false;
+    if (!preference?.subscription) return false;
     tx.set(jobPath(id), {
         recipient,
         subscription: preference.subscription,
@@ -59,7 +75,7 @@ async function sendEmail(env, id, address) {
             text:
                 '你有一筆新的共享紀錄。登入欠款帳本查看詳情。\n\n' +
                 'https://bill.chuen666666.com/#history\n\n' +
-                '你可以在「紀錄」頁關閉 Email 通知。'
+                '如果不想再收到這類 Email，請登入欠款帳本網站，到「紀錄 → 通知設定」點「關閉 Email 通知」。'
         }),
         redirect: 'error',
         signal: AbortSignal.timeout(10000)
@@ -86,7 +102,7 @@ export async function deliverEmail(store, id, env, now = Date.now()) {
             return null;
         }
         const preference = await tx.get(preferences(job.recipient));
-        if (preference?.subscription !== job.subscription) {
+        if (!preference?.subscription || preference.subscription !== job.subscription) {
             tx.remove(path);
             return null;
         }

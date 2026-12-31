@@ -1,5 +1,12 @@
 import {authenticate, firestoreToken, serviceAccount} from './auth.js';
-import {changeEmailSettings, deliverEmail, emailAvailable, emailSettings, retryEmail} from './email.js';
+import {
+    changeEmailSettings,
+    deliverEmail,
+    emailAvailable,
+    emailSettings,
+    initializeEmailSettings,
+    retryEmail
+} from './email.js';
 import {HttpError} from './errors.js';
 import {createStore} from './firestore.js';
 import {expireHistory, readHistory, recordAdjustment} from './history.js';
@@ -106,6 +113,7 @@ async function handleApi(request, path, env, ctx) {
     }
     if (path === '/api/history/email') {
         if (request.method === 'GET') return json(await emailSettings(store, user, env));
+        if (request.method === 'POST') return json(await initializeEmailSettings(store, user, env));
         if (request.method === 'PUT') return json(await changeEmailSettings(store, user, env, await readBody(request)));
     }
     if (path === '/api/history/push' && ['POST', 'DELETE'].includes(request.method)) {

@@ -404,6 +404,7 @@ function accountChanged(user) {
     notice = '正在載入你的帳本…';
     render();
     if (!historyView.hidden) recordHistory.open();
+    else recordHistory.initializeEmail();
     unsubscribe = firebase.watch(
         user,
         (entries, fromCache, unavailable) => {
