@@ -146,7 +146,7 @@ export async function prepareShortcut(store, path, input, now = Date.now()) {
     });
 }
 
-export async function resolveShortcut(store, path, input, now = Date.now()) {
+export async function resolveShortcut(store, path, input, now = Date.now(), sendEmail = false) {
     const {pendingID, action} = input;
     if (typeof pendingID !== 'string' || !/^[\da-f-]{36}$/u.test(pendingID) || !['save', 'discard'].includes(action))
         throw new HttpError(400, 'invalid-entry');
@@ -161,7 +161,7 @@ export async function resolveShortcut(store, path, input, now = Date.now()) {
             tx.set(path, receipt ? {...device, receipt} : device);
             return {outcome: 'discarded', message: '已放棄，未新增記錄。'};
         }
-        const result = await writeAdjustment(tx, await userFor(device), draft, now);
+        const result = await writeAdjustment(tx, await userFor(device), draft, now, sendEmail);
         tx.set(path, {...device, receipt: {requestId: pendingID, settled: result.settled}});
         return {...result, outcome: 'saved', message: result.settled ? '已記帳，並已結清。' : '已記帳。'};
     });

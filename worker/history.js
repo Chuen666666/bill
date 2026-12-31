@@ -1,4 +1,5 @@
 import {googleEmail, makeKey, relativeAmount, sumAmounts, validAmount} from '../src/ledger.js';
+import {queueEmail} from './email.js';
 import {HttpError} from './errors.js';
 
 export const retention = 7 * 24 * 60 * 60 * 1000;
@@ -11,7 +12,7 @@ const recordPath = (id) => records + '/' + id;
 const idOf = (path) => path.split('/').at(-1);
 export const canAdjustShare = (entry, user) => entry.members?.includes(user.uid) || entry.targetEmail === user.email;
 
-export async function writeAdjustment(tx, user, input, now) {
+export async function writeAdjustment(tx, user, input, now, sendEmail = false) {
     const {requestId, requestedAt, id, kind, amount, targetEmail = ''} = input;
     const shared = kind === 'shared';
     if (
@@ -49,6 +50,8 @@ export async function writeAdjustment(tx, user, input, now) {
     const ownerKey = incoming ? await makeKey(googleEmail(entry.ownerEmail)) : user.key;
     const recipientKey = shared ? (incoming ? user.key : await makeKey(entry.targetEmail)) : null;
     const otherKey = shared && (incoming ? ownerKey : recipientKey);
+    const push = Boolean(otherKey && otherKey !== user.key);
+    const email = sendEmail && push && (await queueEmail(tx, eventId, otherKey, now));
     const createdAt = now;
     const expiresAt = createdAt + retention;
     tx.set(recordPath(eventId), {
@@ -87,13 +90,12 @@ export async function writeAdjustment(tx, user, input, now) {
         tx.set(path, next);
     }
 
-    const push = Boolean(otherKey && otherKey !== user.key);
     if (push) tx.set(pushQueue + '/' + eventId, {recipient: otherKey, dueAt: now, expiresAt: now + 60 * 60 * 1000});
-    return {id: eventId, settled: balance === 0, push};
+    return {id: eventId, settled: balance === 0, push, ...(email && {email})};
 }
 
-export function recordAdjustment(store, user, input, now = Date.now()) {
-    return store.transact((tx) => writeAdjustment(tx, user, input, now));
+export function recordAdjustment(store, user, input, now = Date.now(), sendEmail = false) {
+    return store.transact((tx) => writeAdjustment(tx, user, input, now, sendEmail));
 }
 
 export async function readHistory(store, user, now = Date.now()) {

@@ -112,13 +112,35 @@
                         <h1 id="history-title" tabindex="-1">紀錄</h1>
                         <a class="button secondary" href="#overview">返回總覽</a>
                     </div>
-                    <div class="history-controls">
-                        <p class="field-hint">最近七天內的最新 100 筆</p>
-                        <button class="button secondary" id="history-push-button" type="button" disabled>
-                            開啟推播
-                        </button>
-                    </div>
-                    <p class="field-hint" id="history-push-status" role="status"></p>
+                    <p class="field-hint">最近七天內的最新 100 筆</p>
+                    <section class="history-notifications" aria-labelledby="history-notifications-title">
+                        <h2 id="history-notifications-title">通知設定</h2>
+                        <p class="field-hint">對方新增共享紀錄時通知我。</p>
+                        <div class="history-controls">
+                            <button
+                                class="button secondary"
+                                id="history-email-button"
+                                type="button"
+                                aria-describedby="history-email-status"
+                                disabled
+                            >
+                                開啟 Email 通知
+                            </button>
+                            <p class="field-hint" id="history-email-status" role="status"></p>
+                        </div>
+                        <div class="history-controls">
+                            <button
+                                class="button secondary"
+                                id="history-push-button"
+                                type="button"
+                                aria-describedby="history-push-status"
+                                disabled
+                            >
+                                開啟 PWA 推播
+                            </button>
+                            <p class="field-hint" id="history-push-status" role="status"></p>
+                        </div>
+                    </section>
                     <p class="empty" id="history-status" role="status"></p>
                     <ul class="history-list" id="history-list" aria-label="新增欠款紀錄"></ul>
                 </div>
