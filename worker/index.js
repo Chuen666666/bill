@@ -1,4 +1,5 @@
 import {authenticate, firestoreToken, serviceAccount} from './auth.js';
+import {changeEmailSettings, deliverEmail, emailAvailable, emailSettings, retryEmail} from './email.js';
 import {HttpError} from './errors.js';
 import {createStore} from './firestore.js';
 import {expireHistory, readHistory, recordAdjustment} from './history.js';
@@ -47,6 +48,13 @@ async function readBody(request) {
     }
 }
 
+function notify(store, result, env, ctx) {
+    if (result.push)
+        ctx.waitUntil(deliverPush(store, result.id, env).catch(() => console.warn('Ledger push will retry')));
+    if (result.email)
+        ctx.waitUntil(deliverEmail(store, result.id, env).catch(() => console.warn('Ledger email will retry')));
+}
+
 async function handleShortcut(request, path, account, env, ctx) {
     const {method} = request;
     if (path === '/api/shortcuts/manage' && ['GET', 'POST', 'DELETE'].includes(method)) {
@@ -70,9 +78,9 @@ async function handleShortcut(request, path, account, env, ctx) {
     if (path === '/api/shortcuts/confirm' && method === 'POST') {
         const device = await shortcutDevicePath(request);
         const store = createStore(account.project_id, await firestoreToken(account));
-        const result = await resolveShortcut(store, device, await readBody(request));
-        if (result.push)
-            ctx.waitUntil(deliverPush(store, result.id, env).catch(() => console.warn('Ledger push will retry')));
+        const input = await readBody(request);
+        const result = await resolveShortcut(store, device, input, Date.now(), emailAvailable(env));
+        notify(store, result, env, ctx);
         return json({outcome: result.outcome, message: result.message});
     }
     return json({error: 'not-found'}, 404);
@@ -90,12 +98,15 @@ async function handleApi(request, path, env, ctx) {
     if (path === '/api/history') {
         if (request.method === 'GET') return json({records: await readHistory(store, user)});
         if (request.method === 'POST') {
-            const result = await recordAdjustment(store, user, await readBody(request));
-            if (result.push) {
-                ctx.waitUntil(deliverPush(store, result.id, env).catch(() => console.warn('Ledger push will retry')));
-            }
+            const input = await readBody(request);
+            const result = await recordAdjustment(store, user, input, Date.now(), emailAvailable(env));
+            notify(store, result, env, ctx);
             return json({settled: result.settled});
         }
+    }
+    if (path === '/api/history/email') {
+        if (request.method === 'GET') return json(await emailSettings(store, user, env));
+        if (request.method === 'PUT') return json(await changeEmailSettings(store, user, env, await readBody(request)));
     }
     if (path === '/api/history/push' && ['POST', 'DELETE'].includes(request.method)) {
         if (request.method === 'POST' && (!env.VAPID_PRIVATE_KEY || !env.VAPID_PUBLIC_KEY))
@@ -121,6 +132,11 @@ export default {
     async scheduled(_event, env) {
         const account = serviceAccount(env.FIREBASE_SERVICE_ACCOUNT);
         const store = createStore(account.project_id, await firestoreToken(account));
-        await Promise.all([expireHistory(store), retryPush(store, env), expireShortcutData(store)]);
+        await Promise.all([
+            expireHistory(store),
+            retryPush(store, env),
+            retryEmail(store, env),
+            expireShortcutData(store)
+        ]);
     }
 };

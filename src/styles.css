@@ -300,8 +300,14 @@ main.frame {
   gap: 8px 16px;
 }
 
-.history-controls {
-  justify-content: space-between;
+.history-notifications {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.history-notifications h2 {
+  font-size: 1rem;
 }
 
 .history-list {
@@ -345,7 +351,7 @@ main.frame {
   color: var(--emphasis);
 }
 
-#history-status:empty, #history-push-status:empty {
+#history-status:empty, #history-push-status:empty, #history-email-status:empty {
   display: none;
 }
 

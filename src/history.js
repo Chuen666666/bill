@@ -32,9 +32,12 @@ export function setupHistory(currentAccount) {
     const view = byId('history-view');
     const list = byId('history-list');
     const status = byId('history-status');
+    const emailButton = byId('history-email-button');
+    const emailStatus = byId('history-email-status');
     const pushButton = byId('history-push-button');
     const pushStatus = byId('history-push-status');
     let generation = 0;
+    let email;
     let push;
 
     function render(records) {
@@ -77,6 +80,46 @@ export function setupHistory(currentAccount) {
         }
     }
 
+    function renderEmail(settings) {
+        email = settings;
+        emailButton.textContent = settings.enabled ? '關閉 Email 通知' : '開啟 Email 通知';
+        emailButton.disabled = !settings.enabled && !settings.available;
+        emailStatus.textContent = settings.available ? '寄到登入用的 Google 信箱。' : 'Email 通知目前尚未啟用。';
+    }
+
+    async function refreshEmail() {
+        const user = currentAccount();
+        if (!user || view.hidden || email?.saving) return;
+        const loading = {};
+        email = loading;
+        emailButton.disabled = true;
+        emailStatus.textContent = '正在載入 Email 通知設定…';
+        try {
+            const settings = await request(user, '/email');
+            if (currentAccount() === user && email === loading) renderEmail(settings);
+        } catch {
+            if (currentAccount() === user && email === loading)
+                emailStatus.textContent = '目前無法載入 Email 通知設定。';
+        }
+    }
+
+    emailButton.addEventListener('click', async () => {
+        const user = currentAccount();
+        const previous = email;
+        if (!user || emailButton.disabled) return;
+        const saving = {...previous, saving: true};
+        email = saving;
+        emailButton.disabled = true;
+        try {
+            const settings = await request(user, '/email', 'PUT', {enabled: !previous.enabled});
+            if (currentAccount() === user && email === saving) renderEmail(settings);
+        } catch {
+            if (currentAccount() !== user || email !== saving) return;
+            renderEmail(previous);
+            emailStatus.textContent = '目前無法儲存 Email 通知設定，請稍後再試。';
+        }
+    });
+
     async function refreshPush() {
         const user = currentAccount();
         if (!user || view.hidden) return;
@@ -93,7 +136,7 @@ export function setupHistory(currentAccount) {
                 navigator.serviceWorker.getRegistration()
             ]);
             if (currentAccount() !== user) return;
-            if (!publicKey || !registration?.active) {
+            if (!registration?.active) {
                 pushStatus.textContent = '推播目前無法開啟。';
                 return;
             }
@@ -101,9 +144,9 @@ export function setupHistory(currentAccount) {
             if (currentAccount() !== user) return;
             const enabled = Boolean(subscription && localStorage.getItem(subscriptionAccount) === user.uid);
             push = {publicKey, registration, subscription, enabled};
-            pushButton.textContent = enabled ? '關閉推播' : '開啟推播';
-            pushButton.disabled = false;
-            pushStatus.textContent = enabled ? '已在此裝置開啟共享紀錄推播。' : '';
+            pushButton.textContent = enabled ? '關閉 PWA 推播' : '開啟 PWA 推播';
+            pushButton.disabled = !enabled && !publicKey;
+            pushStatus.textContent = enabled || publicKey ? '只套用在這個瀏覽器或已安裝的 PWA。' : '推播目前無法開啟。';
         } catch {
             if (currentAccount() === user) pushStatus.textContent = '目前無法載入推播設定。';
         }
@@ -158,7 +201,7 @@ export function setupHistory(currentAccount) {
                         ? '請在瀏覽器的網站設定允許通知。'
                         : '目前無法儲存推播設定，請稍後再試。';
         } finally {
-            if (currentAccount() === user && push) pushButton.disabled = false;
+            if (currentAccount() === user && push) pushButton.disabled = !push.enabled && !push.publicKey;
         }
     });
 
@@ -173,15 +216,20 @@ export function setupHistory(currentAccount) {
     return {
         open() {
             refresh();
+            refreshEmail();
             refreshPush();
         },
         reset() {
             generation++;
+            email = undefined;
             push = undefined;
             list.replaceChildren();
             status.textContent = '';
+            emailStatus.textContent = '';
+            emailButton.textContent = '開啟 Email 通知';
+            emailButton.disabled = true;
             pushStatus.textContent = '';
-            pushButton.textContent = '開啟推播';
+            pushButton.textContent = '開啟 PWA 推播';
             pushButton.disabled = true;
         },
         async signOut(user) {
