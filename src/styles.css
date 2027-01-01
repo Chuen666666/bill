@@ -447,12 +447,13 @@ h1 {
   grid-column: 1 / -1;
   grid-row: 6;
   display: grid;
-  grid-template-columns: minmax(44px, 1fr) minmax(0, 2fr) minmax(44px, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
 }
 
 .caret-pad {
   display: grid;
+  grid-column: span 2;
   grid-auto-flow: column;
   place-content: center;
   align-items: center;
