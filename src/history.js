@@ -32,13 +32,14 @@ export function setupHistory(currentAccount) {
     const view = byId('history-view');
     const list = byId('history-list');
     const status = byId('history-status');
-    const emailButton = byId('history-email-button');
-    const emailStatus = byId('history-email-status');
-    const pushButton = byId('history-push-button');
-    const pushStatus = byId('history-push-status');
+    const emailButton = byId('notification-email-button');
+    const emailStatus = byId('notification-email-status');
+    const pushButton = byId('notification-push-button');
+    const pushStatus = byId('notification-push-status');
     let generation = 0;
     let email;
     let push;
+    let savingPush = false;
 
     function render(records) {
         list.replaceChildren(
@@ -124,7 +125,7 @@ export function setupHistory(currentAccount) {
 
     async function refreshPush() {
         const user = currentAccount();
-        if (!user || view.hidden) return;
+        if (!user) return;
         push = undefined;
         pushButton.disabled = true;
         pushStatus.textContent = '';
@@ -170,7 +171,8 @@ export function setupHistory(currentAccount) {
     pushButton.addEventListener('click', async () => {
         const user = currentAccount();
         const config = push;
-        if (!user || !config) return;
+        if (!user || !config || savingPush) return;
+        savingPush = true;
         pushButton.disabled = true;
         try {
             if (config.enabled) {
@@ -207,7 +209,10 @@ export function setupHistory(currentAccount) {
                         ? '請在瀏覽器的網站設定允許通知。'
                         : '目前無法儲存推播設定，請稍後再試。';
         } finally {
-            if (currentAccount() === user && push) pushButton.disabled = !push.enabled && !push.publicKey;
+            if (currentAccount() === user) {
+                savingPush = false;
+                if (push) pushButton.disabled = !push.enabled && !push.publicKey;
+            }
         }
     });
 
@@ -224,15 +229,15 @@ export function setupHistory(currentAccount) {
 
     return {
         initializeEmail: refreshEmail,
-        open() {
-            refresh();
+        refreshNotifications() {
             refreshEmail();
-            refreshPush();
+            if (!savingPush) refreshPush();
         },
         reset() {
             generation++;
             email = undefined;
             push = undefined;
+            savingPush = false;
             list.replaceChildren();
             status.textContent = '';
             emailStatus.textContent = '';
