@@ -60,12 +60,7 @@ export function calculateAmount(value) {
     }
 
     // Keep intermediate values as fractions so decimal arithmetic stays exact.
-    function factor() {
-        if (take('+')) return factor();
-        if (take('-')) {
-            const [numerator, denominator] = factor();
-            return [-numerator, denominator];
-        }
+    function primary() {
         if (take('(')) {
             const value = sum();
             if (!take(')')) throw new SyntaxError();
@@ -77,9 +72,22 @@ export function calculateAmount(value) {
         return [BigInt(whole + decimal), 10n ** BigInt(decimal.length)];
     }
 
+    function factor() {
+        if (take('+')) return factor();
+        if (take('-')) {
+            const [numerator, denominator, percentage] = factor();
+            return [-numerator, denominator, percentage];
+        }
+        const value = primary();
+        if (!take('%')) return value;
+        const [numerator, denominator] = value;
+        return [numerator, denominator * 100n, true];
+    }
+
     function product() {
-        let [numerator, denominator] = factor();
+        let [numerator, denominator, percentage] = factor();
         while (tokens[index] === '*' || tokens[index] === '/') {
+            percentage = false;
             const operator = tokens[index++];
             const [rightNumerator, rightDenominator] = factor();
             if (operator === '*') {
@@ -91,19 +99,23 @@ export function calculateAmount(value) {
                 denominator *= rightNumerator;
             }
         }
-        return [numerator, denominator];
+        return [numerator, denominator, percentage];
     }
 
     function sum() {
-        let [numerator, denominator] = product();
+        let [numerator, denominator, percentage] = product();
         while (tokens[index] === '+' || tokens[index] === '-') {
             const operator = tokens[index++];
-            const [rightNumerator, rightDenominator] = product();
+            const [rightNumerator, rightDenominator, relative] = product();
             const signed = operator === '+' ? rightNumerator : -rightNumerator;
-            numerator = numerator * rightDenominator + signed * denominator;
+            // In direct addition or subtraction, the percentage is applied to the running subtotal.
+            numerator = relative
+                ? numerator * (rightDenominator + signed)
+                : numerator * rightDenominator + signed * denominator;
             denominator *= rightDenominator;
+            percentage = false;
         }
-        return [numerator, denominator];
+        return [numerator, denominator, percentage];
     }
 
     try {
