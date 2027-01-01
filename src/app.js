@@ -1,4 +1,4 @@
-import {createIcons, LogIn, LogOut, Moon, PenLine, Plus, Sun, UserRound, X} from 'lucide';
+import {Bell, createIcons, LogIn, LogOut, Moon, PenLine, Plus, Sun, UserRound, X} from 'lucide';
 import {setupAmountKeypads} from './amount-keypad.js';
 import {setupHistory} from './history.js';
 import {
@@ -46,6 +46,8 @@ const accountMenu = byId('account-menu');
 const accountTrigger = byId('account-trigger');
 const accountPhoto = byId('account-photo');
 const fallbackPhoto = accountPhoto.getAttribute('src');
+const notificationsButton = byId('notifications-button');
+const notificationsDialog = byId('notifications-dialog');
 const nicknameButton = byId('nickname-button');
 const nicknameDialog = byId('nickname-dialog');
 const nicknameForm = byId('nickname-form');
@@ -57,6 +59,7 @@ const historyView = byId('history-view');
 const icons = () =>
     createIcons({
         icons: {
+            Bell,
             LogIn,
             LogOut,
             Moon,
@@ -362,6 +365,7 @@ function accountChanged(user) {
         recordHistory.reset();
         appView.hidden = true;
         accountMenu.open = false;
+        notificationsDialog.close();
         nicknameDialog.close();
         nicknameForm.reset();
         setError(nicknameForm);
@@ -403,8 +407,8 @@ function accountChanged(user) {
     phase = 'loading';
     notice = '正在載入你的帳本…';
     render();
-    if (!historyView.hidden) recordHistory.open();
-    else recordHistory.initializeEmail();
+    recordHistory.initializeEmail();
+    recordHistory.refresh();
     unsubscribe = firebase.watch(
         user,
         (entries, fromCache, unavailable) => {
@@ -692,6 +696,14 @@ nicknameButton.addEventListener('click', () => {
     nicknameInput.select();
 });
 
+notificationsButton.addEventListener('click', () => {
+    if (!account) return;
+    accountMenu.open = false;
+    accountTrigger.focus();
+    notificationsDialog.showModal();
+    recordHistory.refreshNotifications();
+});
+
 nicknameForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const user = account;
@@ -778,7 +790,7 @@ function syncNavigation() {
         const title = byId(viewingHistory ? 'history-title' : adding ? 'add-title' : 'overview-title');
         const focusTarget = adding && !addForm.hidden ? addForm.elements.amount : title;
         focusTarget.focus({preventScroll: true});
-        if (viewingHistory) recordHistory.open();
+        if (viewingHistory) recordHistory.refresh();
     }
 }
 

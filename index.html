@@ -33,7 +33,7 @@
                 <button class="button primary" id="google-button" type="button" disabled>
                     <i data-lucide="log-in"></i> 使用 Google 登入
                 </button>
-                <p class="field-hint">共享紀錄的 Email 通知預設開啟，登入後可在「紀錄」頁關閉。</p>
+                <p class="field-hint">共享紀錄的 Email 通知預設開啟，登入後可從左上角頭像的「通知設定」關閉。</p>
                 <p id="auth-status" role="status">正在確認登入狀態…</p>
                 <p class="form-error" role="alert" hidden></p>
             </div>
@@ -56,6 +56,9 @@
                             <p class="account-name" id="account-name"></p>
                             <button class="button" id="nickname-button" type="button">
                                 <i data-lucide="pen-line"></i> 更改暱稱
+                            </button>
+                            <button class="button" id="notifications-button" type="button" aria-haspopup="dialog">
+                                <i data-lucide="bell" aria-hidden="true"></i> 通知設定
                             </button>
                             <button class="button" id="sign-out-button" type="button">
                                 <i data-lucide="log-out"></i> 登出
@@ -114,34 +117,6 @@
                         <a class="button secondary" href="#overview">返回總覽</a>
                     </div>
                     <p class="field-hint">最近七天內的最新 100 筆</p>
-                    <section class="history-notifications" aria-labelledby="history-notifications-title">
-                        <h2 id="history-notifications-title">通知設定</h2>
-                        <p class="field-hint">對方新增共享紀錄時通知我。Email 預設開啟，可隨時關閉。</p>
-                        <div class="history-controls">
-                            <button
-                                class="button secondary"
-                                id="history-email-button"
-                                type="button"
-                                aria-describedby="history-email-status"
-                                disabled
-                            >
-                                開啟 Email 通知
-                            </button>
-                            <p class="field-hint" id="history-email-status" role="status"></p>
-                        </div>
-                        <div class="history-controls">
-                            <button
-                                class="button secondary"
-                                id="history-push-button"
-                                type="button"
-                                aria-describedby="history-push-status"
-                                disabled
-                            >
-                                開啟 PWA 推播
-                            </button>
-                            <p class="field-hint" id="history-push-status" role="status"></p>
-                        </div>
-                    </section>
                     <p class="empty" id="history-status" role="status"></p>
                     <ul class="history-list" id="history-list" aria-label="新增欠款紀錄"></ul>
                 </div>
@@ -360,6 +335,41 @@
                     <p class="field-hint" id="shortcuts-status" role="status"></p>
                     <ul class="shortcut-devices" id="shortcuts-devices"></ul>
                 </section>
+            </dialog>
+            <dialog id="notifications-dialog" aria-labelledby="notifications-title">
+                <div class="dialog-header">
+                    <h2 id="notifications-title">通知設定</h2>
+                    <button class="icon-button" data-close type="button" aria-label="關閉">
+                        <i data-lucide="x"></i>
+                    </button>
+                </div>
+                <p class="field-hint">對方新增共享紀錄時通知我。Email 預設開啟，可隨時關閉。</p>
+                <div class="notification-options">
+                    <div class="notification-option">
+                        <button
+                            class="button secondary"
+                            id="notification-email-button"
+                            type="button"
+                            aria-describedby="notification-email-status"
+                            disabled
+                        >
+                            開啟 Email 通知
+                        </button>
+                        <p class="field-hint" id="notification-email-status" role="status"></p>
+                    </div>
+                    <div class="notification-option">
+                        <button
+                            class="button secondary"
+                            id="notification-push-button"
+                            type="button"
+                            aria-describedby="notification-push-status"
+                            disabled
+                        >
+                            開啟 PWA 推播
+                        </button>
+                        <p class="field-hint" id="notification-push-status" role="status"></p>
+                    </div>
+                </div>
             </dialog>
             <dialog id="nickname-dialog" aria-labelledby="nickname-title">
                 <form id="nickname-form">

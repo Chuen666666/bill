@@ -293,21 +293,20 @@ main.frame {
   text-decoration: none;
 }
 
-.overview-actions, .history-controls {
+.overview-actions, .notification-option {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
 }
 
-.history-notifications {
+.notification-options {
   display: grid;
   gap: 8px;
-  margin-top: 16px;
 }
 
-.history-notifications h2 {
-  font-size: 1rem;
+.notification-option .field-hint {
+  margin: 0;
 }
 
 .history-list {
@@ -351,7 +350,7 @@ main.frame {
   color: var(--emphasis);
 }
 
-#history-status:empty, #history-push-status:empty, #history-email-status:empty {
+#history-status:empty, .notification-option .field-hint:empty {
   display: none;
 }
 

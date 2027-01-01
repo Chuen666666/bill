@@ -75,7 +75,7 @@ async function sendEmail(env, id, address) {
             text:
                 '你有一筆新的共享紀錄。登入欠款帳本查看詳情。\n\n' +
                 'https://bill.chuen666666.com/#history\n\n' +
-                '如果不想再收到這類 Email，請登入欠款帳本網站，到「紀錄 → 通知設定」點「關閉 Email 通知」。'
+                '如果不想再收到這類 Email，請登入欠款帳本網站，在左上角點頭像 →「通知設定」→「關閉 Email 通知」。'
         }),
         redirect: 'error',
         signal: AbortSignal.timeout(10000)
