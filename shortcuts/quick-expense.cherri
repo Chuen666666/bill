@@ -12,29 +12,40 @@ const api = "https://bill.chuen666666.com/api/shortcuts"
 const storedToken = getFile(tokenFile, nil, false)
 // The in-app guide points to this fourth action in the Shortcuts editor.
 const pairingCode = text("")
-if storedToken {
-    @token = trimWhitespace(getText(storedToken))
-} else {
-    @code = trimWhitespace(pairingCode)
-    // Validate the launch input before sending it. Daily runs do not read the clipboard.
-    if ShortcutInput {
-        const incoming = trimWhitespace(getText(ShortcutInput))
-        const matches = matchText('^(?:[A-F0-9]{4}-){4}[A-F0-9]{4}$', incoming, false)
-        const matchCount = count(matches)
-        if matchCount == 1 {
-            @code = incoming
-        }
+@code = trimWhitespace(pairingCode)
+@pairingMode = "local"
+@token: text
+// A pairing code supplied by the website is an explicit request to pair again.
+if ShortcutInput {
+    const incoming = trimWhitespace(getText(ShortcutInput))
+    const matches = matchText('^(?:[A-F0-9]{4}-){4}[A-F0-9]{4}$', incoming, false)
+    const matchCount = count(matches)
+    if matchCount == 1 {
+        @pairingMode = "pair"
+        @code = incoming
     }
+}
+if @pairingMode == "local" {
+    if storedToken {
+        @token = trimWhitespace(getText(storedToken))
+    } else {
+        @pairingMode = "pair"
+    }
+}
+if @pairingMode == "pair" {
     if !@code {
         alert("請到帳本的「iOS 捷徑」按「複製並開啟捷徑」。也可以把配對碼貼到第 4 個空白「文字」動作。")
         stop()
     }
     const paired = getDictionary(jsonRequest("{api}/pair", "POST", {"code": "{@code}"}))
-    @token = getValue(paired, "token")
-    if !@token {
-        alert("沒有取得授權。請確認配對碼，或從帳本產生新的配對碼。")
+    const pairedToken = getText(getValue(paired, "token"))
+    const tokenMatches = matchText('^bill_sc_[0-9a-f]{64}$', pairedToken, true)
+    const tokenCount = count(tokenMatches)
+    if tokenCount != 1 {
+        alert("未能配對。請回到帳本產生新配對碼，再點「複製並開啟捷徑」。")
         stop()
     }
+    @token = pairedToken
     saveFile(tokenFile, text("{@token}"), true)
 }
 
@@ -71,6 +82,11 @@ if draftState == "pending" {
     }
 } else {
     if draftState != "none" {
+        const stateError = getText(getValue(@state, "error"))
+        if stateError == "shortcut-auth-required" {
+            alert("捷徑授權已失效。請到帳本的「iOS 捷徑」產生新配對碼，再點「複製並開啟捷徑」。")
+            stop()
+        }
         alert("目前無法讀取帳本狀態，請稍後重開捷徑。")
         stop()
     }
