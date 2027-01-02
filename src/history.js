@@ -1,4 +1,4 @@
-import {signedNumber} from './ledger.js';
+import {defaultRecordMode, recordMoney} from './record-mode.js';
 
 const byId = (id) => document.getElementById(id);
 const time = new Intl.DateTimeFormat('zh-TW', {
@@ -28,7 +28,7 @@ async function request(user, path = '', method = 'GET', data, headers = {}) {
     return result;
 }
 
-export function setupHistory(currentAccount) {
+export function setupHistory(currentAccount, currentMode = () => defaultRecordMode) {
     const view = byId('history-view');
     const list = byId('history-list');
     const status = byId('history-status');
@@ -37,11 +37,13 @@ export function setupHistory(currentAccount) {
     const pushButton = byId('notification-push-button');
     const pushStatus = byId('notification-push-status');
     let generation = 0;
+    let records = [];
     let email;
     let push;
     let savingPush = false;
 
-    function render(records) {
+    function renderAmounts() {
+        const mode = currentMode();
         list.replaceChildren(
             ...records.map((record) => {
                 const row = document.createElement('li');
@@ -54,16 +56,15 @@ export function setupHistory(currentAccount) {
                 const change = document.createElement('strong');
                 change.className = 'history-amount';
                 change.dataset.valueSign = String(Math.sign(record.delta));
-                change.textContent = 'NT$ ' + signedNumber.format(record.delta);
+                change.textContent = recordMoney(record.delta, mode, true);
                 const note = document.createElement('span');
                 note.className = 'field-hint';
                 note.textContent =
-                    (record.own ? '我新增' : '對方新增') + ' · 餘額 NT$ ' + signedNumber.format(record.balance);
+                    (record.own ? '我新增' : '對方新增') + ' · 餘額 ' + recordMoney(record.balance, mode);
                 row.append(date, who, change, note);
                 return row;
             })
         );
-        status.textContent = records.length ? '' : '最近七天沒有新增紀錄。';
     }
 
     async function refresh() {
@@ -72,11 +73,15 @@ export function setupHistory(currentAccount) {
         const attempt = ++generation;
         if (!list.children.length) status.textContent = '正在載入紀錄…';
         try {
-            const {records} = await request(user);
-            if (attempt === generation && currentAccount() === user) render(records);
+            const result = await request(user);
+            if (attempt !== generation || currentAccount() !== user) return;
+            records = result.records;
+            renderAmounts();
+            status.textContent = records.length ? '' : '最近七天沒有新增紀錄。';
         } catch {
             if (attempt !== generation || currentAccount() !== user) return;
-            list.replaceChildren();
+            records = [];
+            renderAmounts();
             status.textContent = '目前無法載入紀錄，請確認連線後再試。';
         }
     }
@@ -229,6 +234,7 @@ export function setupHistory(currentAccount) {
 
     return {
         initializeEmail: refreshEmail,
+        renderAmounts,
         refreshNotifications() {
             refreshEmail();
             if (!savingPush) refreshPush();
@@ -238,6 +244,7 @@ export function setupHistory(currentAccount) {
             email = undefined;
             push = undefined;
             savingPush = false;
+            records = [];
             list.replaceChildren();
             status.textContent = '';
             emailStatus.textContent = '';

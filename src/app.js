@@ -1,4 +1,4 @@
-import {Bell, createIcons, LogIn, LogOut, Moon, PenLine, Plus, Sun, UserRound, X} from 'lucide';
+import {Bell, Calculator, createIcons, LogIn, LogOut, Moon, PenLine, Plus, Sun, UserRound, X} from 'lucide';
 import {setupAmountKeypads} from './amount-keypad.js';
 import {setupHistory} from './history.js';
 import {
@@ -7,12 +7,12 @@ import {
     isSharedByOther,
     personName,
     relativeAmount,
-    signedNumber,
     sortPeople,
     sumAmounts,
     validAmount
 } from './ledger.js';
 import {setupPwa} from './pwa.js';
+import {defaultRecordMode, recordDirection, recordModeHints, recordMoney, recordNumber} from './record-mode.js';
 import {setupSharing} from './sharing.js';
 import {setupShortcuts} from './shortcuts.js';
 import {setupTheme} from './theme.js';
@@ -46,6 +46,9 @@ const accountMenu = byId('account-menu');
 const accountTrigger = byId('account-trigger');
 const accountPhoto = byId('account-photo');
 const fallbackPhoto = accountPhoto.getAttribute('src');
+const recordModeDialog = byId('record-mode-dialog');
+const recordModeForm = byId('record-mode-form');
+const directionFields = byId('record-direction');
 const notificationsButton = byId('notifications-button');
 const notificationsDialog = byId('notifications-dialog');
 const nicknameButton = byId('nickname-button');
@@ -60,6 +63,7 @@ const icons = () =>
     createIcons({
         icons: {
             Bell,
+            Calculator,
             LogIn,
             LogOut,
             Moon,
@@ -73,6 +77,7 @@ const icons = () =>
 
 let firebase;
 let account;
+let recordMode = defaultRecordMode;
 let unsubscribe;
 let unsubscribeRecent;
 let authState = configured ? 'checking' : 'unconfigured';
@@ -97,7 +102,10 @@ const personById = (id) => people.find((person) => person.id === id);
 const selectedPerson = () => personById(selectedPersonId);
 const labelFor = (entry) =>
     isSharedByOther(entry, account?.uid) ? (entry.contactName ?? entry.ownerName) : entry.person;
-const recordHistory = setupHistory(() => account);
+const recordHistory = setupHistory(
+    () => account,
+    () => recordMode
+);
 const shortcutSettings = setupShortcuts({
     currentAccount: () => account,
     setError,
@@ -150,7 +158,7 @@ function rowFor(entry, index) {
     const row = document.createElement('li');
     row.className = 'person-row';
     row.innerHTML =
-        '<button class="person-identity" type="button" aria-haspopup="dialog"><span class="avatar" aria-hidden="true"></span><span class="person-info"><span class="person-name"></span><span class="person-details"><span class="entry-kind-label"></span><span class="person-settings-label">設定</span></span></span></button><span class="row-amount"><span>NT$</span> <strong></strong></span>';
+        '<button class="person-identity" type="button" aria-haspopup="dialog"><span class="avatar" aria-hidden="true"></span><span class="person-info"><span class="person-name"></span><span class="person-details"><span class="entry-kind-label"></span><span class="person-settings-label">設定</span></span></span></button><span class="row-amount"><small class="row-direction" hidden></small><span>NT$</span> <strong></strong></span>';
     const name = labelFor(entry);
     const identity = row.querySelector('.person-identity');
     identity.setAttribute('aria-label', '「' + name + '」的人物設定');
@@ -164,7 +172,10 @@ function rowFor(entry, index) {
     typeLabel.textContent = shared ? '共享' : '虛擬人物';
     const amount = amountForViewer(entry);
     row.dataset.valueSign = String(Math.sign(amount));
-    row.querySelector('strong').textContent = signedNumber.format(amount);
+    row.querySelector('strong').textContent = recordNumber(amount, recordMode);
+    const direction = row.querySelector('.row-direction');
+    direction.textContent = recordMode === 'buttons' ? recordDirection(amount) : '';
+    direction.hidden = !direction.textContent;
     if (account) {
         const button = document.createElement('button');
         button.className = 'icon-button record-button';
@@ -231,7 +242,7 @@ function renderPersonSelection() {
     const email = entry ? otherEmailFor(entry) : '';
     meta.textContent = email ?? '';
     meta.hidden = !email;
-    byId('selected-balance').textContent = entry ? 'NT$ ' + signedNumber.format(amountForViewer(entry)) : '';
+    byId('selected-balance').textContent = entry ? recordMoney(amountForViewer(entry), recordMode) : '';
 }
 
 function renderRecentPeople() {
@@ -314,7 +325,7 @@ function render() {
     const sorted = sortPeople(projected, labelFor);
     const waiting = !account || phase !== 'ready';
     const net = waiting ? 0 : sumAmounts(projected.map(amountForViewer));
-    byId('total').textContent = waiting ? '—' : signedNumber.format(net);
+    byId('total').textContent = waiting ? '—' : recordNumber(net, recordMode);
     byId('net-balance-card').dataset.valueSign = String(Math.sign(net));
     const netStatus = byId('net-balance-status');
     netStatus.textContent = net > 0 ? '應付金額較高' : net < 0 ? '對方欠我較多' : '目前無淨欠款';
@@ -365,6 +376,7 @@ function accountChanged(user) {
         recordHistory.reset();
         appView.hidden = true;
         accountMenu.open = false;
+        recordModeDialog.close();
         notificationsDialog.close();
         nicknameDialog.close();
         nicknameForm.reset();
@@ -383,11 +395,12 @@ function accountChanged(user) {
         renaming = undefined;
         selectedPersonId = '';
         addForm.reset();
-        renderAmountPreview(addForm);
         setError(addForm);
         clearToast();
     }
     account = user;
+    recordMode = readRecordMode(user?.uid);
+    syncRecordMode();
     renderAccountName();
     const googlePhoto = user?.providerData.find(({providerId}) => providerId === 'google.com')?.photoURL;
     accountPhoto.hidden = true;
@@ -464,19 +477,49 @@ function syncEntryKind() {
     targetEmail.disabled = !shared;
 }
 
-function renderAmountPreview(form) {
-    const output = form.elements.result;
-    const amount = calculateAmount(form.elements.amount.value);
-    output.value = 'NT$ ' + signedNumber.format(validAmount(amount) ? amount : 0);
+const recordModeKey = (uid) => 'bill-record-mode:' + uid;
+
+function readRecordMode(uid) {
+    if (uid) {
+        try {
+            const saved = localStorage.getItem(recordModeKey(uid));
+            if (recordModeHints.has(saved)) return saved;
+        } catch {}
+    }
+    return defaultRecordMode;
 }
 
-addForm.elements.amount.addEventListener('input', () => renderAmountPreview(addForm));
+function syncRecordMode() {
+    directionFields.hidden = directionFields.disabled = recordMode !== 'buttons';
+    byId('amount-hint').textContent = recordModeHints.get(recordMode);
+    renderAmountPreview();
+}
+
+function adjustmentAmount(entered) {
+    if (recordMode === 'reversed') return -entered;
+    if (recordMode === 'buttons') return entered > 0 ? entered * Number(addForm.elements.direction.value) : NaN;
+    return entered;
+}
+
+function renderAmountPreview() {
+    const amount = adjustmentAmount(calculateAmount(addForm.elements.amount.value));
+    addForm.elements.result.value = recordMoney(validAmount(amount) ? amount : 0, recordMode, true);
+}
+
+addForm.elements.amount.addEventListener('input', () => {
+    setError(addForm);
+    renderAmountPreview();
+});
+directionFields.addEventListener('change', () => {
+    setError(addForm);
+    renderAmountPreview();
+});
 personForm.addEventListener('change', syncEntryKind);
 function selectPerson(id) {
     if (id !== selectedPersonId) {
         selectedPersonId = id;
-        addForm.elements.amount.value = '';
-        renderAmountPreview(addForm);
+        addForm.reset();
+        renderAmountPreview();
         setError(addForm);
     }
     renderPersonSelection();
@@ -606,13 +649,24 @@ addForm.addEventListener('submit', (event) => {
     const entry = selectedPerson();
     const input = addForm.elements.amount;
     const expression = input.value;
-    const amount = calculateAmount(expression);
+    const entered = calculateAmount(expression);
+    const amount = adjustmentAmount(entered);
     if (!entry) {
         setError(addForm, '請先選擇人物。');
         return;
     }
-    if (!validAmount(amount, {allowZero: false})) {
-        setError(addForm, '請輸入非 0 的金額或算式，最多兩位小數，絕對值不得超過 NT$ 99,999,999。');
+    if (!validAmount(entered, {allowZero: false}) || (recordMode === 'buttons' && entered < 0)) {
+        setError(
+            addForm,
+            recordMode === 'buttons'
+                ? '請輸入正數金額或算式，最多兩位小數，不得超過 NT$ 99,999,999。'
+                : '請輸入非 0 的金額或算式，最多兩位小數，絕對值不得超過 NT$ 99,999,999。'
+        );
+        return;
+    }
+    if (recordMode === 'buttons' && !addForm.elements.direction.value) {
+        setError(addForm, '請選擇欠款方向。');
+        directionFields.querySelector('input').focus({preventScroll: true});
         return;
     }
     if (!navigator.onLine || snapshotFromCache) {
@@ -704,6 +758,33 @@ notificationsButton.addEventListener('click', () => {
     recordHistory.refreshNotifications();
 });
 
+byId('record-mode-button').addEventListener('click', () => {
+    if (!account) return;
+    accountMenu.open = false;
+    accountTrigger.focus();
+    recordModeForm.elements.mode.value = recordMode;
+    setError(recordModeForm);
+    recordModeDialog.showModal();
+});
+
+recordModeForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const mode = recordModeForm.elements.mode.value;
+    if (!account || !recordModeHints.has(mode)) return;
+    try {
+        localStorage.setItem(recordModeKey(account.uid), mode);
+    } catch {
+        setError(recordModeForm, '這個瀏覽器目前無法儲存記帳方式。');
+        return;
+    }
+    recordMode = mode;
+    syncRecordMode();
+    setError(addForm);
+    render();
+    recordHistory.renderAmounts();
+    recordModeDialog.close();
+    toast('已更新記帳方式。');
+});
 nicknameForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const user = account;

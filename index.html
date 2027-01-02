@@ -57,6 +57,9 @@
                             <button class="button" id="nickname-button" type="button">
                                 <i data-lucide="pen-line"></i> 更改暱稱
                             </button>
+                            <button class="button" id="record-mode-button" type="button" aria-haspopup="dialog">
+                                <i data-lucide="calculator" aria-hidden="true"></i> 記帳方式
+                            </button>
                             <button class="button" id="notifications-button" type="button" aria-haspopup="dialog">
                                 <i data-lucide="bell" aria-hidden="true"></i> 通知設定
                             </button>
@@ -138,7 +141,18 @@
                             </div>
                             <div class="amount-heading">
                                 <label for="amount">新增記錄</label>
-                                <p class="field-hint" id="amount-hint">金額會加到目前餘額。</p>
+                                <p class="field-hint" id="amount-hint">正數我多欠對方，負數對方多欠我。</p>
+                                <fieldset
+                                    class="entry-kind record-direction"
+                                    id="record-direction"
+                                    aria-label="欠款方向"
+                                    hidden
+                                >
+                                    <div class="segments">
+                                        <label><input type="radio" name="direction" value="1" /> 我多欠對方</label>
+                                        <label><input type="radio" name="direction" value="-1" /> 對方多欠我</label>
+                                    </div>
+                                </fieldset>
                             </div>
                             <div class="amount-field">
                                 <span aria-hidden="true">NT$</span>
@@ -333,6 +347,29 @@
                     <p class="field-hint" id="shortcuts-status" role="status"></p>
                     <ul class="shortcut-devices" id="shortcuts-devices"></ul>
                 </section>
+            </dialog>
+            <dialog id="record-mode-dialog" aria-labelledby="record-mode-title">
+                <form id="record-mode-form">
+                    <div class="dialog-header">
+                        <h2 id="record-mode-title">記帳方式</h2>
+                        <button class="icon-button" data-close type="button" aria-label="關閉">
+                            <i data-lucide="x"></i>
+                        </button>
+                    </div>
+                    <div class="segments record-mode-options" role="group" aria-label="輸入與顯示方式">
+                        <label
+                            ><input type="radio" name="mode" value="standard" checked />
+                            正數我欠對方，負數對方欠我</label
+                        >
+                        <label><input type="radio" name="mode" value="reversed" /> 正數對方欠我，負數我欠對方</label>
+                        <label><input type="radio" name="mode" value="buttons" /> 用按鈕選方向，只輸入正數</label>
+                    </div>
+                    <p class="form-error" role="alert" hidden></p>
+                    <div class="dialog-actions">
+                        <button class="button secondary" data-close type="button">取消</button>
+                        <button class="button primary" type="submit">儲存設定</button>
+                    </div>
+                </form>
             </dialog>
             <dialog id="notifications-dialog" aria-labelledby="notifications-title">
                 <div class="dialog-header">

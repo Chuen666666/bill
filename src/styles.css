@@ -704,6 +704,16 @@ input::placeholder {
   accent-color: var(--emphasis);
 }
 
+.record-direction {
+  width: 100%;
+  margin: 0;
+}
+
+.record-mode-options {
+  grid-template-columns: 1fr;
+  margin-top: 12px;
+}
+
 .google-fields {
   display: grid;
   gap: 6px;
@@ -850,6 +860,12 @@ input::placeholder {
   margin-right: 2px;
   color: var(--muted);
   font-size: .875rem;
+}
+
+.row-direction {
+  display: block;
+  color: var(--muted);
+  font-size: .75rem;
 }
 
 .row-amount strong {
