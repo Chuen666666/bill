@@ -774,7 +774,7 @@ recordModeForm.addEventListener('submit', (event) => {
     try {
         localStorage.setItem(recordModeKey(account.uid), mode);
     } catch {
-        setError(recordModeForm, '這個瀏覽器目前無法儲存記帳方式。');
+        setError(recordModeForm, '這個瀏覽器目前無法儲存記帳設定。');
         return;
     }
     recordMode = mode;
@@ -783,7 +783,7 @@ recordModeForm.addEventListener('submit', (event) => {
     render();
     recordHistory.renderAmounts();
     recordModeDialog.close();
-    toast('已更新記帳方式。');
+    toast('已更新記帳設定。');
 });
 nicknameForm.addEventListener('submit', async (event) => {
     event.preventDefault();
